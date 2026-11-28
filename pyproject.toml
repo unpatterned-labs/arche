@@ -60,6 +60,9 @@ dev = [
     "ruff>=0.4",
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+    # A stuck test fails with every thread's stack instead of the job being cancelled
+    # at its time limit with nothing to say which test it was (Windows, 28 Nov 2026).
+    "pytest-timeout>=2.3",
 
     # The ledger, studio and review pack read and write Parquet.
     # pyarrow is an Arche extra rather than a base dependency, so keep it

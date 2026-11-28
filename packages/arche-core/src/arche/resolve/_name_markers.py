@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import json
 import re
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 from arche.resolve._matcher import _normalise_text
@@ -61,6 +61,7 @@ _DIRECTIONS = {
 }
 
 
+@lru_cache(maxsize=65536)
 def name_designators(name: str) -> frozenset[str]:
     """The unit designators a name states, normalised; empty if none.
 
@@ -249,12 +250,50 @@ def country_markers_pin() -> str:
     return "country_markers@" + content_hash(body, prefix="cm").split(":")[-1]
 
 
+_WORD = re.compile(r"[a-z0-9]+")
+
+
+@cache
+def _country_index() -> dict[str, tuple[int, ...]]:
+    """First word of each country pattern -> the patterns' positions in the lexicon.
+
+    A pattern can only match where its first word stands as a whole word, so a
+    name need only be tried against the patterns whose first word it contains.
+    Positions keep the lexicon's longest-first order. Profiled on 28 Nov 2026:
+    trying all ~500 patterns on every name was half of all scoring time for the
+    organisation packs (11.7M regex searches for 12,566 pairs).
+    """
+    index: dict[str, list[int]] = {}
+    lead, tail = r"(?<![a-z0-9])", r"(?![a-z0-9])"
+    for i, (pattern, _) in enumerate(_country_lexicon()):
+        src = pattern.pattern
+        assert src.startswith(lead) and src.endswith(tail), src
+        first = _WORD.search(src[len(lead):-len(tail)].replace("\\", ""))
+        if first is None:  # cannot happen for this lexicon; try it on every name
+            index.setdefault("", []).append(i)
+            continue
+        index.setdefault(first.group(0), []).append(i)
+    return {k: tuple(v) for k, v in index.items()}
+
+
+@lru_cache(maxsize=65536)
 def name_countries(name: str) -> frozenset[str]:
     """ISO alpha-2 codes of the countries a name mentions; empty if none."""
     text = _normalise_text(str(name)).replace(".", " ")
     text = re.sub(r"\s+", " ", text)
+    index = _country_index()
+    tried = set(index.get("", ()))
+    for word in set(_WORD.findall(text)):
+        tried.update(index.get(word, ()))
+    if not tried:
+        return frozenset()
+    lexicon = _country_lexicon()
     found: set[str] = set()
-    for pattern, code in _country_lexicon():
+    # The same loop as before, in the same order, over only the patterns that can
+    # match: removing a match only ever removes words, so it cannot make another
+    # pattern's first word appear.
+    for i in sorted(tried):
+        pattern, code = lexicon[i]
         if pattern.search(text):
             found.add(code)
             text = pattern.sub(" ", text)
