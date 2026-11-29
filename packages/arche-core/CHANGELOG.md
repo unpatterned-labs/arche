@@ -4,6 +4,13 @@ All notable changes to `arche-core` are documented here. Format loosely follows 
 
 ## [Unreleased]
 
+### Added
+- **Studio pair review reports its pace and its planted controls**, as Check mode does. Each mark records the seconds its card was open (a new `seconds` column, added in place to existing state files). A pack may carry a `control` column (1 = a pair made wrong on purpose) that never reaches the browser. Export writes `<pack>_review_summary.json` beside the reviewed copy, with the median seconds a pair, how many were under 3 seconds, how many planted pairs were caught or passed as same, and how many calls gave a reason; the page shows the same line.
+
+### Changed
+- **Scoring is about 2.8 times faster, with identical decisions.** `name_countries` tried all of its country patterns on every name and was half of all scoring time for the organisation packs; it now tries only those whose first word the name contains, in the same order, and caches per name. Jaro-Winkler and the token-sort ratio no longer import their library on every call (1.7M imports for 73,769 pairs), and Jaro-Winkler, unit and designator readings are cached per string. UK Open Supply Hub sites against Companies House: 2.98 s to 1.06 s for 12,566 pairs; CQC providers against Companies House, 40 districts: 19.1 s to 6.7 s for 73,769 pairs. Every edge and decision id is the same before and after on both.
+- **CI: a stuck test fails with its stack instead of the job being cancelled.** The test run uses `pytest-timeout` (5 minutes a test, thread method, which works on Windows) and lists the 20 slowest tests.
+
 ## [0.12.0] — 2026-11-28
 
 ### Added

@@ -91,6 +91,11 @@ HOME = _home()
 PACKS = Path(os.environ.get("ARCHE_STUDIO_PACKS") or HOME / "review_packs").expanduser()
 
 OUTCOMES = ("same_entity", "different", "unresolved")
+#: A pack column marking a pair made wrong on purpose (1 = planted). Never sent to the
+#: browser; the export reports how many were caught, as Check mode does.
+CONTROL_FIELD = "control"
+#: A pair marked faster than this is reported as too quick to have been read.
+FAST_SECONDS = 3.0
 
 from . import checks, labels  # noqa: E402
 from .state import Store  # noqa: E402
@@ -247,7 +252,10 @@ def _load_pack(pack_id: str) -> dict:
 
     from arche.review import OUTCOME_DECISION
 
-    return {"rows": pack.rows, "fields": pack.fields, "digest": digest,
+    # Which rows are planted controls is the one thing the reviewer must not see.
+    rows = [{k: v for k, v in r.items() if k != CONTROL_FIELD} for r in pack.rows]
+    fields = [f for f in pack.fields if f != CONTROL_FIELD]
+    return {"rows": rows, "fields": fields, "digest": digest,
             "content_digest": pack.content_digest,
             "manifest": pack.manifest, "sides": _sides(pack.fields),
             "format": path.suffix.lower().lstrip("."),
@@ -1413,7 +1421,45 @@ def _mark(payload: dict) -> dict:
         # one, so a mark records which version of the pack it was made against.
         pack_digest=loaded["content_digest"],
         decision_id=decision_id, outcome=payload.get("outcome", ""),
-        reviewer=payload.get("reviewer", ""), reason=payload.get("reason", ""))
+        reviewer=payload.get("reviewer", ""), reason=payload.get("reason", ""),
+        seconds=_seconds(payload.get("seconds")))
+
+
+def _seconds(value) -> float | None:
+    """The seconds a card was open, as the page measured them, bounded; None if absent."""
+    try:
+        return round(min(max(float(value), 0.0), 3600.0), 1) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _review_summary(path: Path, marks: dict[str, dict]) -> dict:
+    """How the review went: pace, and planted controls caught, as Check mode reports.
+
+    A run of agreements is a check only if the controls were caught and the cards were
+    open long enough to be read; this is what lets anyone tell the two apart.
+    """
+    import statistics
+
+    from arche.review import read_pack
+
+    rows = {r.get("decision_id", ""): r for r in read_pack(path).rows}
+    secs = [float(m["seconds"]) for m in marks.values() if m.get("seconds") is not None]
+    out: dict = {"marked": len(marks),
+                 "outcomes": {o: sum(1 for m in marks.values() if m["outcome"] == o)
+                              for o in OUTCOMES},
+                 "seconds_recorded": len(secs),
+                 "median_seconds": round(statistics.median(secs), 1) if secs else None,
+                 f"under_{int(FAST_SECONDS)}_seconds": sum(1 for s in secs if s < FAST_SECONDS),
+                 "reasons_given": sum(1 for m in marks.values() if (m.get("reason") or "").strip())}
+    planted = {d for d, r in rows.items()
+               if str(r.get(CONTROL_FIELD, "")).strip().lower() in ("1", "true", "yes")}
+    if planted:
+        seen = [marks[d] for d in planted if d in marks]
+        out["controls"] = {"in_pack": len(planted), "marked": len(seen),
+                           "caught": sum(1 for m in seen if m["outcome"] == "different"),
+                           "passed_as_same": sum(1 for m in seen if m["outcome"] == "same_entity")}
+    return out
 
 
 def _marks(pack: str) -> dict:
@@ -1517,8 +1563,11 @@ def _save_review(payload: dict) -> dict:
         # that claims to be masked.
         warning = f"no shareable copy was written: {exc}"
 
+    summary = _review_summary(path, marks)
+    summary_path = path.with_name(path.stem + "_review_summary.json")
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     return {"written": _shown(out), "shared": shared, "warning": warning,
-            "rows_marked": len(ledger)}
+            "rows_marked": len(ledger), "summary": summary}
 
 
 class Studio(ThreadingHTTPServer):

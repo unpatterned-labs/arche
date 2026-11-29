@@ -59,7 +59,14 @@ jobs:
         run: uv run --no-sync ruff check packages/arche-core
 
       - name: Run tests
-        run: uv run --no-sync pytest packages/arche-core/tests -q --tb=short
+        # --timeout: one test over 5 minutes fails with every thread's stack, rather
+        # than the job running into timeout-minutes and being cancelled with no name
+        # (a Windows run stalled 11 minutes inside one block of tests on 28 Nov 2026).
+        # The thread method is the one that works on Windows. --durations lists the
+        # slowest tests, so a slow one is seen before it becomes a stuck one.
+        run: >-
+          uv run --no-sync pytest packages/arche-core/tests -q --tb=short
+          --timeout=300 --timeout-method=thread --durations=20
 
       - name: Print summary
         if: always()

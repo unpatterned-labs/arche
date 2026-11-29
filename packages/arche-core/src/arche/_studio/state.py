@@ -65,13 +65,19 @@ def _now() -> str:
 
 
 class Store:
-    """Append-only adjudication state. One file, no schema migrations yet."""
+    """Append-only adjudication state. One file; columns are only ever added."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._conn() as c:
             c.executescript(SCHEMA)
+            # Seconds a card was open before it was marked. Added on 28 Nov 2026 to a
+            # table that already holds marks, so it is added in place and left NULL
+            # for every older mark: nothing is rewritten.
+            cols = {r["name"] for r in c.execute("PRAGMA table_info(mark)")}
+            if "seconds" not in cols:
+                c.execute("ALTER TABLE mark ADD COLUMN seconds REAL")
 
     def _conn(self) -> sqlite3.Connection:
         c = sqlite3.connect(self.path, timeout=10)
@@ -84,7 +90,8 @@ class Store:
 
     # ── writes ───────────────────────────────────────────────────────────
     def mark(self, *, pack: str, pack_digest: str, decision_id: str,
-             outcome: str, reviewer: str, reason: str = "") -> dict:
+             outcome: str, reviewer: str, reason: str = "",
+             seconds: float | None = None) -> dict:
         """Record one adjudication. Never overwrites an earlier one."""
         if outcome not in OUTCOMES:
             raise ValueError(f"outcome must be one of {OUTCOMES}")
@@ -95,9 +102,9 @@ class Store:
         with self._conn() as c:
             cur = c.execute(
                 "INSERT INTO mark (pack, pack_digest, decision_id, outcome,"
-                " reason, reviewer, marked_at) VALUES (?,?,?,?,?,?,?)",
+                " reason, reviewer, marked_at, seconds) VALUES (?,?,?,?,?,?,?,?)",
                 (pack, pack_digest, decision_id, outcome,
-                 (reason or "").strip(), reviewer, _now()))
+                 (reason or "").strip(), reviewer, _now(), seconds))
             return {"id": cur.lastrowid, "marked_at": _now()}
 
     # ── reads ────────────────────────────────────────────────────────────

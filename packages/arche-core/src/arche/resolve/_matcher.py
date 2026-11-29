@@ -216,27 +216,51 @@ def _normalise_id(text: str) -> str:
     return re.sub(r"[^a-zA-Z0-9]", "", text).lower()
 
 
-def _jaro_winkler(a: str, b: str) -> float:
-    """Jaro-Winkler similarity with fallback."""
+def _jw_backend():
+    """Jaro-Winkler from jellyfish, else rapidfuzz, else None (exact equality)."""
     try:
         from jellyfish import jaro_winkler_similarity
-        return jaro_winkler_similarity(a, b)
+        return jaro_winkler_similarity
     except ImportError:
         pass
     try:
         from rapidfuzz.distance import JaroWinkler
-        return JaroWinkler.similarity(a, b)
+        return JaroWinkler.similarity
     except ImportError:
+        return None
+
+
+def _tsr_backend():
+    try:
+        from rapidfuzz import fuzz
+        return fuzz.token_sort_ratio
+    except ImportError:
+        return None
+
+
+# Chosen once, in the same order as before. They used to be imported inside the two
+# functions, on every call: 1.7M imports for 73,769 pairs (profiled 28 Nov 2026).
+_JW = _jw_backend()
+_TSR = _tsr_backend()
+
+
+@lru_cache(maxsize=262144)
+def _jaro_winkler(a: str, b: str) -> float:
+    """Jaro-Winkler similarity with fallback.
+
+    Cached on the two strings: `rival` compares the same short tokens across many
+    pairs, and the answer for two strings never changes.
+    """
+    if _JW is None:
         return 1.0 if a == b else 0.0
+    return _JW(a, b)
 
 
 def _token_sort_ratio(a: str, b: str) -> float:
     """Token-sorted fuzzy ratio (0-1)."""
-    try:
-        from rapidfuzz import fuzz
-        return fuzz.token_sort_ratio(a, b) / 100.0
-    except ImportError:
+    if _TSR is None:
         return 1.0 if a == b else 0.0
+    return _TSR(a, b) / 100.0
 
 
 def _names_are_equivalent(a: str, b: str) -> tuple[bool, float]:
@@ -735,6 +759,8 @@ _UNIT_IN_TEXT_RE = re.compile(
     r"(\d{1,5}[A-Za-z]?\b|[A-Za-z]{1,2}\d{1,4}\b|[A-Z]\b)", re.IGNORECASE)
 
 
+# Cached per address text, so the dict is shared: callers read it and never change it.
+@lru_cache(maxsize=65536)
 def _units(text: str) -> dict[str, str]:
     """The first unit of each kind an address states: ``{"room": "3", "block": "c"}``.
 

@@ -1036,7 +1036,7 @@ const tab=t=>{for(const k of["home","chat","compare","threat","extract","places"
 };
 
 /* ═══════════════════════════════════════════════════════════════ grid ══ */
-let PACK=null,SEL=null,SORT={k:null,d:1},HIDE=new Set(),PACK_INDEX=[];const M={};
+let PACK=null,SEL=null,SHOWN=Date.now(),SORT={k:null,d:1},HIDE=new Set(),PACK_INDEX=[];const M={};
 const ID_RE=/(^|_)(id|code|uuid)$|decision_id/i, NUM_RE=/score|distance|distinctive|_km$/i;
 
 function homeSummary(){
@@ -1324,7 +1324,7 @@ async function loadThreat(){
   return THREAT_LOADING;
 }
 function pick(id,fromTrail=false){
-  SEL=id;draw();
+  SEL=id;SHOWN=Date.now();draw();
   const r=PACK.rows.find(x=>x.decision_id===id);if(!r)return;
   if(!fromTrail&&TRAIL[AT]!==id){TRAIL.splice(AT+1);TRAIL.push(id);AT=TRAIL.length-1;}
   const rows=visible(),at=rows.findIndex(x=>x.decision_id===id);
@@ -1461,7 +1461,8 @@ async function mark(o){
   setReviewer(who);
   const r=await(await fetch("/api/mark",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({pack:$("#pack").value,pack_digest:PACK.digest,decision_id:SEL,
-                         outcome:o,reviewer:who,reason:$("#reason").value})})).json();
+                         outcome:o,reviewer:who,reason:$("#reason").value,
+                         seconds:(Date.now()-SHOWN)/1000})})).json();
   if(r.error){$("#rv-said").textContent=r.error;return;}
   const before=visible(),at=before.findIndex(x=>x.decision_id===SEL);
   await loadMarks();draw();
@@ -1519,7 +1520,16 @@ async function save(){
     `<b>Your copy</b> — ${f(r.written)}<br>`+
     (r.shared
       ? `<b>Safe to share</b> — ${f(r.shared)}, names and dates masked.`
-      : `<b>No shareable copy.</b> ${esc(r.warning||"")}`);
+      : `<b>No shareable copy.</b> ${esc(r.warning||"")}`)+reviewPace(r.summary);
+}
+// The pace and the planted controls, so a run of quick agreements reads as what it is.
+function reviewPace(s){
+  if(!s)return"";
+  const bits=[];
+  if(s.median_seconds!=null)bits.push(`median ${s.median_seconds}s a pair`+(s.under_3_seconds?`, ${s.under_3_seconds} under 3s`:""));
+  if(s.controls)bits.push(`${s.controls.caught} of ${s.controls.in_pack} planted pairs caught`+(s.controls.passed_as_same?` (${s.controls.passed_as_same} passed as same)`:""));
+  if(s.marked)bits.push(`reasons on ${s.reasons_given} of ${s.marked}`);
+  return bits.length?`<br>${esc(bits.join(" · "))}`:"";
 }
 
 /* ══════════════════════════════════════════════════════════════════ chat ══ */
