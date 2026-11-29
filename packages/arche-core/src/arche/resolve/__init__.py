@@ -1089,6 +1089,8 @@ def _choose_backend(list_a, list_b, entity, kwargs) -> tuple[str, dict]:
 
     if "candidate_pairs" in kwargs or "candidate_pins" in kwargs:
         return arche("external candidates supplied; the arche engine consumes them")
+    if kwargs.get("retrieve") is not None:
+        return arche("an encoder was supplied; the arche engine adds its candidates")
     if size < AUTO_SPLINK_FLOOR:
         return arche(f"{size} records is below the floor of {AUTO_SPLINK_FLOOR}")
     chain = RECIPE_CHAIN.get(entity or "")
@@ -1214,10 +1216,10 @@ def _reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     # and naming it in the pin would claim an input the decision never saw.
     backend = kwargs.pop("backend", None)
     if backend == "splink" and (
-        "candidate_pairs" in kwargs or "candidate_pins" in kwargs
+        "candidate_pairs" in kwargs or "candidate_pins" in kwargs or "retrieve" in kwargs
     ):
         raise ValueError(
-            "candidate_pairs is currently supported by the default arche "
+            "candidate_pairs and retrieve are currently supported by the default arche "
             "backend only; use backend='arche' or configure candidate "
             "generation in your Splink SettingsCreator"
         )

@@ -58,6 +58,16 @@ hide:
 </div>
 </section>
 
+<section class="for-section">
+<p class="section-title">What it can do now</p>
+<div class="for">
+<div><h3>Link a list to its register</h3><p>UK care providers against Companies House: 98.2% linked at 99.70% precision, exact names first and the engine for the rest. A different word in the name holds a pair for review instead of merging it.</p></div>
+<div><h3>Find a company by another name</h3><p>A previous name, a trading name, a name in another language. The organisation encoder finds the true company among its first 10 candidates for 77.5% of unseen names from outside Africa, against 67.5% for TF-IDF. It proposes; the engine decides. <a href="guides/find-by-another-name/">How</a>.</p></div>
+<div><h3>Read African addresses</h3><p>Every field right on 52% of hand-labelled Nigerian, Kenyan and Ghanaian addresses, against 16% for libpostal. Landmark directions and time expressions are read too; both are early and not yet passing their tests.</p></div>
+<div><h3>Check the reviewer, not only the engine</h3><p>Review packs can carry pairs made wrong on purpose. The export says how many were caught and how fast each call was made, so a hurried review shows. <a href="how-it-works/improving-a-match/">Where each step stands</a>.</p></div>
+</div>
+</section>
+
 <section class="example">
 <div class="example-head">
 <h2>The same, from Python</h2>
@@ -113,6 +123,7 @@ NAME_f71c6342 NAME_925a28e1, NIN [NIN], address: [ADDRESS], EMAIL_3f6caee6
 <div>
 <a class="map-kicker" href="guides/">Guides</a>
 <a href="guides/find-and-mask/">Find and mask</a>
+<a href="guides/find-by-another-name/">Find organisations by another name</a>
 <a href="guides/keep-and-replay/">Keep and replay a decision</a>
 <a href="guides/documents-to-decision/">Resolve documents</a>
 <a href="guides/mcp-server/">Let an agent call arche</a>
@@ -120,6 +131,7 @@ NAME_f71c6342 NAME_925a28e1, NIN [NIN], address: [ADDRESS], EMAIL_3f6caee6
 </div>
 <div>
 <a class="map-kicker" href="how-it-works/">How it works</a>
+<a href="how-it-works/improving-a-match/">How arche improves a match</a>
 <a href="how-it-works/the-decision/">The decision</a>
 <a href="how-it-works/evidence/">Evidence, gates and distinctiveness</a>
 <a href="how-it-works/backends/">Backends: arche, Splink, auto</a>
