@@ -100,7 +100,8 @@ def _cmd_models_list(args: argparse.Namespace) -> int:
     from arche.retrieval import models
     from arche.retrieval._registry import _local
 
-    rows = [{"name": name, "task": info["task"], "published": bool(info.get("repo")),
+    rows = [{"name": name, "task": info["task"],
+             "published": bool(info.get("repo") and info.get("revision")),
              "here": _local(name) is not None, "weights": info["weights"],
              "summary": info["summary"]} for name, info in sorted(models().items())]
     if args.json:

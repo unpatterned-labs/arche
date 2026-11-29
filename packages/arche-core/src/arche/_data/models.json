@@ -5,7 +5,7 @@
       "task": "organisation-name retrieval",
       "summary": "Finds an organisation under another of its names: a previous name, a trading name, a transliteration or its name in another language. Proposes candidates; it does not decide.",
       "base": "intfloat/multilingual-e5-small",
-      "repo": null,
+      "repo": "unpatterned-labs/arche-embed-org-118m-v1",
       "revision": null,
       "weights": "sha256:bf11bb0b8f75f05c7d5a0171b3151e9a943926d9277a0b5eac8b500ba6b5bccd",
       "prefix": "query: ",
@@ -13,11 +13,17 @@
       "max_length": 64,
       "dimensions": 384,
       "size_mb": 471,
-      "licence": null,
+      "licence": "Apache-2.0",
       "training_data": "GLEIF LEI Golden Copy 2026-11-21, CC0 1.0",
       "results": {
-        "recall_at_10_outside_africa": {"model": 0.775, "char_tfidf": 0.675},
-        "recall_at_10_africa": {"model": 0.702, "char_tfidf": 0.631},
+        "recall_at_10_outside_africa": {
+          "model": 0.775,
+          "char_tfidf": 0.675
+        },
+        "recall_at_10_africa": {
+          "model": 0.702,
+          "char_tfidf": 0.631
+        },
         "end_to_end_uk_companies": "not shown: +0.10 recall points against a +0.3 bar (CQC x Companies House)"
       }
     }
