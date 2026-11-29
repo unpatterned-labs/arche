@@ -44,6 +44,7 @@ _COMMANDS = (
     ("schema", "validate declarations or generate extraction/tool schemas"),
     ("serve", "a local HTTP service: detect, deidentify, compare, and the ledger by id"),
     ("mcp", "the MCP server, for an agent runtime (needs arche-core[mcp])"),
+    ("models", "the models arche publishes: list them, or pull one and check its weights"),
     ("attest", "make a signing key, or verify an attested answer"),
     ("studio", "the local reading tool: compare two records, work a review queue"),
     ("version", "show the single-sourced arche-core version"),
@@ -91,6 +92,37 @@ def _cmd_version(args: argparse.Namespace) -> int:
     """Show the single value Hatch uses when building arche-core."""
     payload = {"package": "arche-core", "version": __version__, "source": "arche._version"}
     print(json.dumps(payload, indent=2) if args.json else f"arche {__version__}")
+    return 0
+
+
+def _cmd_models_list(args: argparse.Namespace) -> int:
+    """Every model arche knows by name, and whether this machine holds it."""
+    from arche.retrieval import models
+    from arche.retrieval._registry import _local
+
+    rows = [{"name": name, "task": info["task"], "published": bool(info.get("repo")),
+             "here": _local(name) is not None, "weights": info["weights"],
+             "summary": info["summary"]} for name, info in sorted(models().items())]
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    else:
+        for r in rows:
+            state = "here" if r["here"] else ("on the Hub" if r["published"] else "not published")
+            print(f"{r['name']}  ({r['task']}; {state})\n  {r['summary']}")
+    return 0
+
+
+def _cmd_models_pull(args: argparse.Namespace) -> int:
+    """Fetch a model at its pinned revision and check its weights digest."""
+    from arche.retrieval import model_path
+
+    try:
+        path = model_path(args.name)
+    except (KeyError, FileNotFoundError, ValueError) as exc:
+        print(f"arche models pull: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"name": args.name, "path": str(path), "weights": "checked"})
+          if args.json else f"{args.name}: {path} (weights checked)")
     return 0
 
 
@@ -1100,6 +1132,16 @@ def main(argv: list[str] | None = None) -> int:
     list_p = sub.add_parser("list", help="list supported CLI commands")
     list_p.add_argument("--json", action="store_true", help="machine-readable command catalog")
     list_p.set_defaults(func=_cmd_list)
+
+    models_p = sub.add_parser("models", help="the models arche publishes")
+    models_sub = models_p.add_subparsers(dest="models_command", required=True)
+    ml = models_sub.add_parser("list", help="every model arche knows by name")
+    ml.add_argument("--json", action="store_true", help="machine-readable list")
+    ml.set_defaults(func=_cmd_models_list)
+    mp = models_sub.add_parser("pull", help="fetch a model and check its weights digest")
+    mp.add_argument("name", help="a model name from `arche models list`")
+    mp.add_argument("--json", action="store_true", help="machine-readable result")
+    mp.set_defaults(func=_cmd_models_pull)
 
     datasets_p = sub.add_parser("datasets", help="list benchmark and review datasets")
     datasets_p.add_argument(

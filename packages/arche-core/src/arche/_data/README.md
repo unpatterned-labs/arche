@@ -102,3 +102,15 @@ as a file in the source tree. Loaded lazily, on the first detection call.
 ```bash
 python data/scripts/build_places_geonames.py <geonames-dir>
 ```
+
+---
+
+## `models.json`
+
+| Field | Value |
+|---|---|
+| Source | written by the arche maintainers |
+| Licence | Apache-2.0, as the code |
+| Contents | the models arche publishes, by name: Hub repo, pinned revision, weights digest (`arche.retrieval.weights_digest`), prefix, pooling, max length, a summary of the model card's results |
+
+Read by `arche.retrieval.models()` and `TextEncoder.from_pretrained`. A model with no `repo` is listed but not yet published; its files can still be placed in `ARCHE_MODEL_DIR/<name>` or `~/.cache/arche/models/<name>`, and are checked against the listed digest.

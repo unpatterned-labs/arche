@@ -76,6 +76,28 @@ class TextEncoder:
         self.tokenizer = AutoTokenizer.from_pretrained(self.path)
         self.model = AutoModel.from_pretrained(self.path).to(self.device).eval()
 
+    @classmethod
+    def from_pretrained(cls, name: str, *, download: bool = True, **kwargs: Any) -> TextEncoder:
+        """Load a model arche publishes, by name, with the settings it was trained with.
+
+        ``TextEncoder.from_pretrained("arche-embed-org-118m-v1")`` finds the files
+        (``ARCHE_MODEL_DIR``, ``~/.cache/arche/models``, then the Hub at the pinned
+        revision), refuses them if they are not the listed weights, and sets the
+        prefix and max length the model needs. ``batch_size``, ``device`` and
+        ``threads`` pass through; they change speed, not vectors.
+        """
+        from arche.retrieval._registry import model_info, model_path
+
+        info = model_info(name)
+        fixed = {"prefix", "max_length"} & set(kwargs)
+        if fixed:
+            raise ValueError(f"{name} fixes {sorted(fixed)}; "
+                             "a different value would change its vectors")
+        encoder = cls(str(model_path(name, download=download)), prefix=info["prefix"],
+                      max_length=info["max_length"], **kwargs)
+        encoder.name = name
+        return encoder
+
     def encode(self, texts: Sequence[str]):
         import numpy as np
 

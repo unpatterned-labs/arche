@@ -808,6 +808,51 @@ def _rerank_text(record: dict, text_fields: tuple[str, ...]) -> str:
     return " ".join(str(record[f]) for f in text_fields if record.get(f))
 
 
+def _add_retrieved(
+    list_a: list[dict],
+    list_b: list[dict],
+    pairs: list[tuple[int, int]],
+    retrieval: dict[tuple[int, int], dict[str, Any]],
+    encoder: Any,
+    k: int,
+    field: str,
+) -> int:
+    """Add each left record's ``k`` nearest right records by ``field`` to ``pairs``.
+
+    In place, after arche's own blocking: a pair blocking already found keeps
+    its place and its evidence; a pair only the encoder found is appended, best
+    first per left record, and its edge carries ``candidate`` with the route and
+    the cosine. The cosine never enters the score. Returns how many were added.
+    """
+    import numpy as np
+
+    left = [(i, str(r.get(field) or "").strip()) for i, r in enumerate(list_a)]
+    right = [(j, str(r.get(field) or "").strip()) for j, r in enumerate(list_b)]
+    left = [(i, t) for i, t in left if t]
+    right = [(j, t) for j, t in right if t]
+    if not left or not right:
+        return 0
+    q = np.asarray(encoder.encode([t for _, t in left]))
+    g = np.asarray(encoder.encode([t for _, t in right]))
+    sims = q @ g.T
+    kk = min(k, sims.shape[1])
+    seen = set(pairs)
+    added = 0
+    for row, (i, _) in enumerate(left):
+        scores = sims[row]
+        top = np.argpartition(-scores, kk - 1)[:kk] if kk < len(scores) else np.arange(len(scores))
+        for col in sorted(top.tolist(), key=lambda c: (-float(sims[row, c]), c)):
+            pair = (i, right[col][0])
+            if pair in seen:
+                continue
+            seen.add(pair)
+            pairs.append(pair)
+            retrieval[pair] = {"route": "encoder",
+                               "retrieval_score": round(float(sims[row, col]), 6)}
+            added += 1
+    return added
+
+
 def _external_candidate_indices(
     list_a: list[dict],
     list_b: list[dict],
@@ -903,6 +948,9 @@ def reconcile(
     candidate_pins: dict[str, Any] | None = None,
     relation: str = "same_as",
     unique_match: bool | str = False,
+    retrieve: Any = None,
+    retrieve_k: int = 10,
+    retrieve_field: str = "name",
 ) -> dict[str, Any]:
     """Reconcile two record lists into scored, decisioned match candidates.
 
@@ -999,6 +1047,16 @@ def reconcile(
         held, and only when either of its records has another ``match``: a
         record with no address that agrees in name with two branches would
         otherwise join them.
+    retrieve, retrieve_k, retrieve_field:
+        An encoder (anything with ``encode(texts)`` and ``pins()``, such as
+        ``TextEncoder.from_pretrained("arche-embed-org-118m-v1")``) whose
+        ``retrieve_k`` nearest right records by ``retrieve_field`` are added
+        to arche's own blocking for each left record. For lists where the same
+        organisation is written differently (previous and trading names,
+        transliterations) and shares no word to block on. The comparators and
+        the gate still decide; an encoder-only pair carries ``candidate`` with
+        its cosine, and the encoder's pins (its weights digest) go into every
+        ``decision_id``.
 
     Returns
     -------
@@ -1021,6 +1079,14 @@ def reconcile(
         )
     if candidate_pairs is None and candidate_pins is not None:
         raise ValueError("candidate_pins requires candidate_pairs")
+    if retrieve is not None:
+        if candidate_pairs is not None:
+            raise ValueError("retrieve adds to arche's own blocking; with candidate_pairs, "
+                             "put the retrieved pairs in candidate_pairs instead")
+        if block is None:
+            raise ValueError("block=None already compares every pair; retrieve has nothing to add")
+        if not (isinstance(retrieve_k, int) and retrieve_k > 0):
+            raise ValueError(f"retrieve_k must be a positive integer, got {retrieve_k!r}")
     if rerank and tf is None:
         raise ValueError("rerank=True requires a TokenFrequencyTable passed as tf= "
                          '(or tf="default")')
@@ -1131,6 +1197,11 @@ def reconcile(
             f"unknown block strategy {block!r}; use 'union', 'h3' or None"
         )
 
+    if retrieve is not None:
+        added = _add_retrieved(list_a, list_b, pairs, retrieval,
+                               retrieve, retrieve_k, retrieve_field)
+        strategy_info = {**(strategy_info or {}), "retrieved": added}
+
     n_cand = len(pairs)
     reduction_ratio = round(1.0 - (n_cand / full), 4) if full else 0.0
 
@@ -1223,6 +1294,9 @@ def reconcile(
         pins.update(extra_pins)
     if candidate_pairs is not None:
         pins["candidate_provider"] = candidate_pins
+    if retrieve is not None:
+        pins["retriever"] = {**retrieve.pins(), "k": retrieve_k, "field": retrieve_field,
+                             "mode": "added_to_blocking"}
 
     # --- score + band -----------------------------------------------------
     matches: list[dict[str, Any]] = []

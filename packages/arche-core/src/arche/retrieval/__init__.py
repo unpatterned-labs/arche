@@ -27,14 +27,18 @@ the gate decide, exactly as for any other blocker.
                          :func:`arche.references.link`.
 :func:`record_text`      the text a record is retrieved by:
                          ``name | type | admin2 | admin1``.
+:func:`models`           the models arche publishes, by name;
+                         ``TextEncoder.from_pretrained(name)`` loads one, checked
+                         against its listed weights digest.
 """
 
 from __future__ import annotations
 
 from arche.retrieval._encoder import EncoderIndex, TextEncoder, weights_digest
 from arche.retrieval._reference import IndexedReference
+from arche.retrieval._registry import model_info, model_path, models
 from arche.retrieval._text import record_text
 from arche.retrieval._tfidf import CharNgramIndex
 
 __all__ = ["CharNgramIndex", "EncoderIndex", "IndexedReference", "TextEncoder",
-           "record_text", "weights_digest"]
+           "model_info", "model_path", "models", "record_text", "weights_digest"]
