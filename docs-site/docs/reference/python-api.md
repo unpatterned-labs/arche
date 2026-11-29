@@ -222,10 +222,10 @@ Everything `resolve_documents` found, keyed by file name. Values are masked in e
 
 <!-- docs-test: fragment -->
 ```python
-def extract_places(text: str, *, rules: RolePack | None = None) -> list[PlaceMention]
+def extract_places(text: str, *, rules: RolePack | None = None, propose=None) -> PlaceMentions
 ```
 
-Place mentions in free text with their spatial role (`origin`, `destination`, `location`, `via`, `unknown`) and the cue that decided it. `PlaceMention` carries `role`, `text`, `span`, `cue`, `cue_span`, `cue_rule`, `cue_phrase`, `confidence`, `evidence`, `address`, `jurisdiction` and `jurisdiction_confidence`; `to_dict(reveal=False)` gives the value-free form the MCP server returns.
+Place mentions in free text with their spatial role (`origin`, `destination`, `location`, `via`, `unknown`) and the cue that decided it. `propose` adds a language model (any callable taking the chat messages and returning the model's text, or an `LLMConfig`): the model proposes places with a role and a cue, every proposal is checked against the text and the cue pack, the rules' own committed roles always stand, and a proposal only adds a place the rules missed or gives a role to one they left `unknown`. The result is a list; `result.proposal` holds what the model proposed and what verification dropped or downgraded (`None` without a model). `arche.llm.extract_places_llm` is deprecated in its favour. `PlaceMention` carries `role`, `text`, `span`, `cue`, `cue_span`, `cue_rule`, `cue_phrase`, `confidence`, `evidence`, `address`, `jurisdiction` and `jurisdiction_confidence`; `to_dict(reveal=False)` gives the value-free form the MCP server returns.
 
 <!-- docs-test: fragment -->
 ```python

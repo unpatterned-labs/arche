@@ -1,9 +1,11 @@
 # Copyright 2026 unpatterned.org
 # SPDX-License-Identifier: Apache-2.0
 
-"""extract_places_llm — the model proposes, the cue engine verifies.
+"""A model proposes places, the cue engine verifies: ``extract_places(text, propose=...)``.
 
-All offline: the "model" is a stub callable returning canned JSON.
+All offline: the "model" is a stub callable returning canned JSON. The
+verification tests call the deprecated ``extract_places_llm`` directly, which
+is the same proposal step without the rules' own mentions.
 """
 
 from __future__ import annotations
@@ -11,8 +13,12 @@ from __future__ import annotations
 import json
 
 import pytest
+from arche.addr import extract_places
 from arche.addr.roles import grade_places, load_gold
 from arche.llm.spatial import extract_places_llm
+
+pytestmark = pytest.mark.filterwarnings(
+    "ignore:extract_places_llm is deprecated:DeprecationWarning")
 
 TEXT = ("Pick up the parcel from 7B Allen Avenue, Ikeja, Lagos and "
         "deliver to 12 Adeola Odeku Street, Victoria Island.")
@@ -192,3 +198,38 @@ class TestProviderCallSignature:
                 config=LLMConfig(model="m", api_key="k"),
                 complete_fn=lambda messages: "[]",
             )
+
+
+class TestOneFunction:
+    """``extract_places(text, propose=fn)``: the rules first, the model adds."""
+
+    MARKET = "Bring it from the market to Mama Nkechi kiosk."
+
+    def test_without_a_model_nothing_was_proposed(self):
+        assert extract_places(TEXT).proposal is None
+
+    def test_a_committed_rule_role_stands(self):
+        found = extract_places(TEXT, propose=_stub([
+            {"text": "7B Allen Avenue, Ikeja, Lagos", "role": "destination", "cue": "deliver to"}]))
+        assert [(m.text, m.role) for m in found] == [(m.text, m.role) for m in extract_places(TEXT)]
+
+    def test_the_model_adds_a_place_the_rules_missed_and_fills_an_unknown(self):
+        ruled = extract_places(self.MARKET)
+        assert [(m.text, m.role) for m in ruled] == [("Mama Nkechi", "unknown")]
+        found = extract_places(self.MARKET, propose=_stub([
+            {"text": "the market", "role": "origin", "cue": "from"},
+            {"text": "Mama Nkechi kiosk", "role": "destination", "cue": "to"}]))
+        assert [(m.text, m.role) for m in found] == [
+            ("the market", "origin"), ("Mama Nkechi kiosk", "destination")]
+        assert all("cue:model_proposed_verified" in m.evidence for m in found)
+        assert found.proposal.pins()["place_extraction"]["reproducible"] is False
+
+    def test_an_invented_place_never_arrives(self):
+        found = extract_places(self.MARKET, propose=_stub([
+            {"text": "14 Broad Street, Lagos", "role": "destination", "cue": "to"}]))
+        assert [m.text for m in found] == ["Mama Nkechi"]
+        assert found.proposal.violations
+
+    def test_the_old_name_still_works_and_says_so(self):
+        with pytest.warns(DeprecationWarning, match="extract_places"):
+            extract_places_llm(TEXT, complete_fn=_stub([]))

@@ -619,9 +619,27 @@ def _find_join(text: str, start: int, pack: RolePack,
 # ---------------------------------------------------------------------------
 
 
-def extract_places(text: str, *,
-                   rules: RolePack | None = None) -> list[PlaceMention]:
+class PlaceMentions(list):
+    """The mentions :func:`extract_places` found, as a list, plus ``proposal``:
+    what a model proposed and how verification treated it (``None`` when no
+    model was asked)."""
+
+    proposal: Any = None
+
+
+def extract_places(text: str, *, rules: RolePack | None = None,
+                   propose: Any = None) -> PlaceMentions:
     """Extract place mentions from free text with their spatial role.
+
+    ``propose`` adds a language model: any callable taking the chat messages
+    and returning the model's text, or an :class:`arche.llm.LLMConfig`. The
+    model proposes places with a role and the cue word that decided it; every
+    proposal is verified against the text and the cue pack, and a role whose
+    cue cannot be found next to the place, or that the pack does not map, is
+    kept as ``unknown``. The rules' own committed roles always stand: a model
+    proposal only adds a place the rules did not find, or gives a role to one
+    they left ``unknown``. ``result.proposal`` keeps the model, prompt digest,
+    and every dropped or downgraded proposal.
 
     Returns mentions sorted by span start; spans never overlap. A mention
     whose cues are absent or conflicting carries ``role="unknown"`` and floor
@@ -629,7 +647,7 @@ def extract_places(text: str, *,
     role carries the cue text, its span, and the pack rule id that decided it.
     """
     if not text or not text.strip():
-        return []
+        return PlaceMentions()
     pack = rules or load_role_pack()
 
     spans = _detect_spans(text)
@@ -769,7 +787,16 @@ def extract_places(text: str, *,
         cands = bindings.get(idx, [])
         mentions.append(_resolve(text, s, cands))
     mentions.sort(key=lambda m: m.span[0])
-    return mentions
+    found = PlaceMentions(mentions)
+    if propose is not None:
+        from arche.llm.spatial import _merge_proposals, _propose_places
+
+        found.proposal = _propose_places(
+            text, rules=pack,
+            config=None if callable(propose) else propose,
+            complete_fn=propose if callable(propose) else None)
+        found[:] = _merge_proposals(mentions, found.proposal.mentions)
+    return found
 
 
 def _nearest_span(text: str, occ: _CueOcc, spans: list[_Span],

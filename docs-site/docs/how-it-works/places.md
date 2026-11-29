@@ -138,7 +138,7 @@ print(grade.abstentions)
 
 The scoring is refusal-aware. Predicting `unknown` where the gold committed is a non-answer: a false negative and a `missed_by_abstention`, never a false positive. Predicting a role where the gold is `unknown` is an `over_guess` and a false positive, because that is the failure this evaluation exists to price. Empty denominators return `None`, never a fake zero. The one over-guess above is the attributive trap: *the invoice from our Lagos office* has a movement-shaped cue and no movement, the known blind spot of cue-based labelling, and it stays in the set on purpose.
 
-This is a 54-sentence probe, not a citable benchmark: per-role intervals at this size are wide. Cross-sentence references, anaphora and roles no cue can decide are out of scope for the deterministic extractor by design; those are where it abstains, and where a model routed through `arche.llm.extract_places_llm` may earn its keep, with each proposed role kept only when its cue can be found in the source, adjacent to the span, and consistent with the pack.
+This is a 54-sentence probe, not a citable benchmark: per-role intervals at this size are wide. Cross-sentence references, anaphora and roles no cue can decide are out of scope for the deterministic extractor by design; those are where it abstains, and where a model may earn its keep: `extract_places(text, propose=my_model)` asks it for the places the rules miss, keeps each proposed role only when its cue can be found in the source, adjacent to the span, and consistent with the pack, and never overrides a role the rules committed.
 
 ## Comparing two places
 

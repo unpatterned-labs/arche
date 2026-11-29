@@ -150,6 +150,47 @@ def extract_places_llm(
     model: str = "",
     rules: RolePack | None = None,
 ) -> LLMPlaceExtraction:
+    """Deprecated: use ``arche.extract_places(text, propose=...)``.
+
+    Returns the model's verified proposals alone, without the rules' own
+    mentions. ``extract_places(text, propose=fn).proposal`` is the same object.
+    """
+    import warnings
+
+    warnings.warn("extract_places_llm is deprecated; use extract_places(text, propose=...), "
+                  "which also keeps the rules' own mentions", DeprecationWarning, stacklevel=2)
+    return _propose_places(text, config=config, complete_fn=complete_fn, model=model, rules=rules)
+
+
+def _merge_proposals(ruled: list[PlaceMention], proposed: list[PlaceMention]) -> list[PlaceMention]:
+    """The rules' mentions, plus what a verified proposal adds.
+
+    A rule mention with a committed role stands, and a proposal overlapping it
+    is dropped. A proposal with a verified role replaces an overlapping rule
+    mention the rules left ``unknown``. A proposal overlapping nothing is added.
+    """
+    def overlaps(a: PlaceMention, b: PlaceMention) -> bool:
+        return a.span[0] < b.span[1] and b.span[0] < a.span[1]
+
+    out = list(ruled)
+    for p in proposed:
+        hit = [m for m in out if overlaps(m, p)]
+        if not hit:
+            out.append(p)
+        elif p.role != "unknown" and all(m.role == "unknown" for m in hit):
+            out = [m for m in out if m not in hit] + [p]
+    out.sort(key=lambda m: m.span[0])
+    return out
+
+
+def _propose_places(
+    text: str,
+    *,
+    config=None,
+    complete_fn: Callable[[list[dict[str, str]]], str] | None = None,
+    model: str = "",
+    rules: RolePack | None = None,
+) -> LLMPlaceExtraction:
     """Have the caller's model propose place mentions; verify every role.
 
     Exactly one of ``config`` (an :class:`arche.llm.LLMConfig`) or
