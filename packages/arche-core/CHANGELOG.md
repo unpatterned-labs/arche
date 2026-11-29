@@ -4,6 +4,17 @@ All notable changes to `arche-core` are documented here. Format loosely follows 
 
 ## [Unreleased]
 
+### Changed
+- **`arche.time` v2 rules (still experimental), built on a development set only; not yet scored on held-out text.**
+  - Tense: the tense marker nearest the date decides its direction, future markers (will, due, planned, booked, estimated, next) count, and a passive "-ed" ("will be dispatched") is no longer read as past. "Last" alone no longer means past.
+  - A date with no year and no tense is the nearest occurrence: "18 December", written on 2 December, is this month's.
+  - Deadline and start marks: the cue inside a mention counts ("by wednesday"); `due`, `by close of business`, `kabla ya` (Swahili before) and `b4` are read; `since`, `from`, `starting` and `effective` give `AFTER` (TIMEX3), and `START` stays for "early July".
+  - A clock time with no am or pm, standing alone, is the next one after the anchor on the anchor's day ("ready at 4:45", written at 16:00, is 16:45), otherwise 1 to 6 o'clock reads as the afternoon; both readings are kept. "till midnight" is the coming midnight. `17h30` and `10ish` are read.
+  - Read now: durations without a cue word ("45 mins", "7 hrs 30 mins", "one and a half hours", "a two-week recess"), Swahili durations and repeats ("siku tano", "kila mwezi"), `hourly`, plural weekdays ("on Saturdays"), day ranges ("9-16 Aug", "17th–28th February"), fixed holidays (Christmas, Boxing Day, New Year's Day, Workers' Day, Valentine's Day), `2027/11/18`, "9 August next year", Swahili `alasiri` (afternoon), and Hausa without `language="ha"` when the text has enough Hausa function words, with `da safe`, `da rana`, `da yamma`, `da dare`.
+  - "Wednesday 3 June" is one mention, dated by the date. "last Wednesday" gives the most recent one first (both readings kept); "next weekend" and "the end of the week" said on a Sunday give both weeks.
+  - Text longer than 20,000 characters is read in parts, cut at a sentence end, instead of stopping at character 20,000.
+  On the development half of the time test set: expressions found 86.5% to 96.1%, resolved exactly 76.4% to 90.6%, ambiguity marked 62.5% to 100% (8 items), deadlines 19.0% to 85.7%, evening read as morning 3 to 0. A new sealed set scores it.
+
 ### Added
 - **`extract_places(text, propose=...)`: one function for place roles, with or without a language model.** `propose` takes any callable from chat messages to the model's text, or an `LLMConfig`. The rules run first and their committed roles always stand; a model proposal only adds a place the rules missed or gives a role to one they left `unknown`, and only when its cue is in the text, next to the place, and mapped to that role by the cue pack. The result is still a list of `PlaceMention`, now a `PlaceMentions` list whose `proposal` holds the model, the prompt digest and every dropped or downgraded proposal.
 - **Models by name: `TextEncoder.from_pretrained(name)`, `arche.retrieval.models()`, and `arche models list` / `arche models pull`.** `arche/_data/models.json` lists each model arche publishes with its Hub repo, pinned revision, weights digest, prefix and length. `from_pretrained` finds the files in `ARCHE_MODEL_DIR/<name>`, `~/.cache/arche/models/<name>`, or the Hub at the pinned revision, refuses files that do not digest to the listed value, and sets the prefix and length the model was trained with (passing another `prefix` or `max_length` is an error). First entry: `arche-embed-org-118m-v1`, the organisation-name encoder, listed as not yet published.

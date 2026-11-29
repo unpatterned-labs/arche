@@ -113,7 +113,57 @@ def test_look_alikes_are_not_times(text):
 def test_yoruba_and_hausa_need_tone_marks_or_a_language():
     assert one("mu pade ni ọ̀la").start == "2026-11-26"
     assert extract_times("Ola will come", anchor=A) == []
-    assert one("gobe da safe", language="ha").start == "2026-11-26"
+    assert one("gobe da safe", language="ha").start == "2026-11-26T06:00"   # da safe: the morning
+
+
+def test_hausa_is_recognised_by_its_function_words():
+    got = extract_times("Yau ba ni da lokaci, sai jibi.", anchor=A)
+    assert [(m.text, m.start, m.language) for m in got] == [
+        ("Yau", "2026-11-25", "ha"), ("jibi", "2026-11-27", "ha")]
+    assert extract_times("I saw ya da man", anchor=A) == []
+
+
+def test_the_tense_nearest_the_date_decides_its_direction():
+    fri = "2026-09-26T11:00"   # a Saturday
+    assert one("Your order will be dispatched on Monday.", anchor=fri).start == "2026-09-28"
+    got_start = one("Rail strikes planned for Thursday have been called off.", anchor=fri).start
+    assert got_start == "2026-10-01"
+    assert one("She lent him the money on Thursday.", anchor=fri).start == "2026-09-24"
+
+
+def test_a_date_with_no_year_and_no_tense_is_the_nearest_one():
+    got = extract_times("Last posting date for Christmas is 18 December.",
+                        anchor="2026-12-02T12:00")
+    assert [(m.text, m.start) for m in got] == [
+        ("Christmas", "2026-12-25"), ("18 December.", "2026-12-18")
+    ]
+    assert one("dem ship am 1st Nov", anchor="2026-11-09T13:00").start == "2026-11-01"
+    assert one("Estimated arrival: Feb 3.", anchor="2027-01-25T08:00").start == "2027-02-03"
+
+
+@pytest.mark.parametrize("text,mod", [
+    ("Oga go finish am by wednesday", "ON_OR_BEFORE"),
+    ("Timesheets are due Thursday.", "ON_OR_BEFORE"),
+    ("Kindly settle the amount by close of business Friday.", "ON_OR_BEFORE"),
+    ("Tafadhali lipa deni lako kabla ya Ijumaa.", "BEFORE"),
+    ("i don dey wait since 5am", "AFTER"),
+    ("Price increase effective 2026-04-01.", "AFTER"),
+])
+def test_deadline_and_from_marks(text, mod):
+    assert extract_times(text, anchor=A)[0].mod == mod
+
+
+def test_a_clock_time_with_no_am_or_pm_is_the_next_one():
+    got_start = one("Your waakye order will be ready at 4:45.", anchor="2027-11-03T16:00").start
+    assert got_start == "2027-11-03T16:45"
+    got_start = one("Your driver will deliver by 6.", anchor="2026-07-08T09:00").start
+    assert got_start == "2026-07-08T18:00"
+    got_start = one("we go dey club till midnight", anchor="2027-02-14T19:00").start
+    assert got_start == "2027-02-15T00:00"
+    got_start = one("Aftercare closes at 17h30 sharp.", anchor="2026-10-09T15:30").start
+    assert got_start == "2026-10-09T17:30"
+    m = one("Kindly come at 10ish", anchor="2027-01-30T09:10")
+    assert (m.start, m.mod) == ("2027-01-30T10:00", "APPROX")
 
 
 @pytest.mark.parametrize("text", ["tomorrow " * 4000, "4 " * 8000, "every " * 5000, "3/" * 6000],
@@ -154,3 +204,32 @@ def test_or_from_the_date_the_text_gives_it():
 
 def test_working_days_as_a_length():
     assert one("for 3 business days").value == "P3BD"
+
+
+def test_day_ranges_holidays_and_a_weekday_named_with_its_date():
+    got = extract_times("booked the cottage 9-16 Aug!!", anchor="2025-07-28T14:20")
+    assert [(m.type, m.start, m.end) for m in got] == [("range", "2025-08-09", "2025-08-17")]
+    got = extract_times("Sports day: Wednesday 3 June (reserve day Friday 5 June).",
+                        anchor="2026-05-21T08:40")
+    assert [(m.text, m.start) for m in got] == [
+        ("Wednesday 3 June", "2026-06-03"), ("Friday 5 June", "2026-06-05")
+    ]
+    got = extract_times("na 1st of may we go do the party, workers day", anchor="2026-04-18T19:00")
+    assert [(m.text, m.start) for m in got] == [
+        ("1st of may", "2026-05-01"), ("workers day", "2026-05-01")
+    ]
+    got_start = one("Matter postponed to 2027/11/18 for trial.", anchor="2027-10-29T10:00").start
+    assert got_start == "2027-11-18"
+
+
+def test_last_weekday_is_the_most_recent_one_first():
+    m = one("Labs drawn last Wednesday showed normal levels.", anchor="2027-01-08T10:30")
+    assert m.start == "2027-01-06" and m.ambiguous
+
+
+def test_text_past_20000_characters_is_read_in_parts():
+    text = "The meeting is on 3 March. " * 800 + "We close on 9 April."
+    got = extract_times(text, anchor="2026-01-10T09:00")
+    assert len(got) == 801
+    last = got[-1]
+    assert (last.start, text[last.span[0]:last.span[1]]) == ("2026-04-09", last.text)
