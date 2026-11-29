@@ -97,7 +97,9 @@ result = reconcile(suppliers, register, entity="legal_entity", retrieve=encoder,
 
 Other names of one legal entity from the GLEIF LEI register, names the model never saw; recall@10 is the share whose
 organisation is among the first 10 candidates. The African test names had been used by two earlier models, so that
-column is optimistic. See [Find organisations by another name](../guides/find-by-another-name.md).
+column is optimistic. On UK companies' previous and trading names that an exact lookup cannot link, recall@10 is
+0.420 with the encoder against 0.395 with TF-IDF and 0.386 with word blocking (+2.6 points [+1.7, +3.5], the pass mark
+set beforehand was +2). See [Find organisations by another name](../guides/find-by-another-name.md).
 
 ## 3. Decide
 

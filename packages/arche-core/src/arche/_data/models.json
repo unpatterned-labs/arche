@@ -6,7 +6,7 @@
       "summary": "Finds an organisation under another of its names: a previous name, a trading name, a transliteration or its name in another language. Proposes candidates; it does not decide.",
       "base": "intfloat/multilingual-e5-small",
       "repo": "unpatterned-labs/arche-embed-org-118m-v1",
-      "revision": null,
+      "revision": "bc760aedd61da4b8b150c1832951a45477e046c3",
       "weights": "sha256:bf11bb0b8f75f05c7d5a0171b3151e9a943926d9277a0b5eac8b500ba6b5bccd",
       "prefix": "query: ",
       "pooling": "mean",
