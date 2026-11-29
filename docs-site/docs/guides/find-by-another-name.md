@@ -10,6 +10,7 @@ pip install "arche-core[detect2]"     # torch and transformers
 
 ## Load the model
 
+<!-- docs-test: skip -->
 ```python
 from arche.retrieval import TextEncoder
 
@@ -27,6 +28,7 @@ arche models pull arche-embed-org-118m-v1
 
 ## Add its candidates to a reconciliation
 
+<!-- docs-test: skip -->
 ```python
 from arche.resolve import reconcile
 
@@ -51,7 +53,7 @@ Measured on names the model never saw, split by entity, and written down before 
 | Test | Character TF-IDF | This model |
 |---|---|---|
 | Recall@10, names from outside Africa | 0.675 | **0.775** |
-| Recall@10, African names | 0.631 | **0.702** |
+| Recall@10, African names (a test split scored twice before, so optimistic) | 0.631 | **0.702** |
 | Recall@10 when the two names share no word, outside Africa | 0.139 | **0.467** |
 
 What it does not do:
@@ -61,3 +63,5 @@ What it does not do:
 - It is a model of organisation names. It is not a place, facility or person model.
 
 The model card on the Hub lists every test, the ones it failed as well as the ones it passed.
+
+Where this step sits among the others, and the baseline for each: [How arche improves a match](../how-it-works/improving-a-match.md).
