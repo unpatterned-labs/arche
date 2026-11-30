@@ -23,6 +23,8 @@ on:
     branches: [main]
     paths:
       - "docs-site/**"
+      # The API reference is generated from the docstrings.
+      - "packages/arche-core/src/**"
       - ".github/workflows/docs-deploy.yml"
   workflow_dispatch:
 
@@ -59,7 +61,7 @@ jobs:
 
       - name: Build docs-site
         working-directory: docs-site
-        run: uv run --with mkdocs --with mkdocs-material --with mkdocs-redirects mkdocs build --strict
+        run: uv run --with mkdocs --with mkdocs-material --with mkdocs-redirects --with "mkdocstrings[python]" mkdocs build --strict
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

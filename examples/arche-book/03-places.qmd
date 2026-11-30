@@ -1,0 +1,131 @@
+# Read the places in a message
+
+A delivery message names places, and each plays a role: where to pick up, where to deliver. A
+courier also needs the parts an address form has no field for: *the blue gate*, *behind Elim
+Pharmacy*. This chapter reads them, then checks them against Tamu's own list of places.
+
+```{python}
+import datetime
+import json
+from pathlib import Path
+
+import arche
+
+messages = {m["id"]: m for m in json.loads(Path("data/messages.json").read_text(encoding="utf-8"))}
+text = messages["m1"]["text"]
+print(text)
+```
+
+## Places and their roles
+
+`extract_places` finds each place and gives it a role (`origin`, `destination`, `location`,
+`via`, or `unknown`) and the cue word that decided it. No model runs; the cues come from a pack
+of rules shipped with arche.
+
+```{python}
+for m in arche.extract_places(text):
+    print(m.role, "|", m.text, "|", m.cue, "|", m.confidence)
+```
+
+The destination comes back as *behind Elim Pharmacy*, at a lower confidence than the origin: the
+street after it is misspelt (*Streat*), so the span stops at the landmark. The next section reads
+the rest.
+
+Every committed role carries its cue, so you can check the reading against the text. When the
+cues are missing or conflict, the role is `unknown` and the confidence is low. Two of Tamu's
+messages show it:
+
+```{python}
+for mid in ("m2", "m5"):
+    print(mid, messages[mid]["text"])
+    for m in arche.extract_places(messages[mid]["text"]):
+        print("   ", m.role, "|", m.text, "|", m.cue)
+```
+
+In `m2`, the Nigerian English *go 12 Awolowo Way* means *to*, but `go` is not a destination cue
+in the pack, so the place is kept and its role left open. In `m5`, *used to collect from* is a
+pick-up that no longer happens: arche does not call 7 Marina Road an origin. Abstaining is the
+safe failure. A wrong role sends a courier to the wrong door.
+
+`to_dict(reveal=False)` is the form to send off the machine, to a log or an agent: offsets, the
+cue's position, and the *names* of the address parts found, with no address text. Note that
+`to_dict()` on its own includes the text; pass `reveal=False` when the output leaves your hands.
+
+```{python}
+first = arche.extract_places(text)[0]
+print(json.dumps(first.to_dict(reveal=False), indent=1))
+```
+
+## The landmark and the gate
+
+`spatial_mentions` reads each endpoint the way a courier would: the role in the action, the
+landmark relation, and the access hint.
+
+```{python}
+from arche.addr.request import spatial_mentions
+
+for m in spatial_mentions(text):
+    print(m.action_role, "|", m.relation_kind, m.reference_text, "|", m.access_hint, "|",
+          m.street_number, m.street, m.street_suffix_known)
+```
+
+The destination is *behind* Elim Pharmacy, through the *blue gate*, at 124 Elim Streat.
+`street_suffix_known` is `False` because *Streat* is not a street suffix arche knows: that marks
+it as a likely typo rather than a street it has never heard of.
+
+## Against Tamu's own places
+
+Reading a message is half the job. The other half is deciding which of *your* places it means.
+A `MasterSheet` holds them; a landmark row can carry `front_bearing`, the compass direction its
+front faces, so that *behind* can be checked and not only read.
+
+```{python}
+from arche.addr.request import MasterSheet
+
+sheet = MasterSheet([
+    {"id": "wh-lagos", "name": "14 Kofo Abayomi Street",
+     "address": "14 Kofo Abayomi Street, Victoria Island, Lagos", "lat": 6.4310, "lon": 3.4210},
+    {"id": "cl-124", "name": "124 Elim Street", "address": "124 Elim Street, Ikeja",
+     "lat": 6.6010, "lon": 3.3510},
+    {"id": "cl-124m", "name": "124 Elm Street", "address": "124 Elm Street, Ikeja",
+     "lat": 6.6300, "lon": 3.3800},
+    {"id": "poi-elim", "name": "Elim Pharmacy", "kind": "landmark",
+     "lat": 6.6011, "lon": 3.3511, "front_bearing": 0},
+])
+
+sent = datetime.date(2026, 11, 27)
+req = arche.resolve_place_request(text, action="create_delivery", sources=[sheet], now=sent)
+print(req.status, "|", req.time_window.date, req.time_window.phrase)
+for role, e in req.endpoints.items():
+    print(role, e.status, "|", e.question)
+    for c in e.candidates:
+        print("    ", c.confidence, c.display_name, c.evidence)
+```
+
+The origin is verified. The destination is a question, with the likely answer first: the sheet
+has a *124 Elm Street* one letter away from *Elim*, and arche asks rather than guesses when a
+match came through a typo. The landmark agrees with 124 Elim Street (`relation geometry agrees`),
+which is why it leads. The delivery is blocked until someone answers.
+
+Two other outcomes. A destination the sheet does not hold is refused, with nothing proposed:
+
+```{python}
+r = arche.resolve_place_request("Send the cold box from 14 Kofo Abayomi Street to 77 Harbour Road.",
+                                action="create_delivery", sources=[sheet], now=sent)
+print(r.status, "|", r.destination.status, r.destination.candidates)
+```
+
+And a landmark alone proposes the doors near it, at a confidence that asks rather than verifies:
+
+```{python}
+r = arche.resolve_place_request("Send the cold box from 14 Kofo Abayomi Street to behind Elim Pharmacy.",
+                                action="create_delivery", sources=[sheet], now=sent)
+print(r.destination.status, "|", r.destination.question)
+for c in r.destination.candidates:
+    print("    ", round(c.confidence, 2), c.display_name, c.evidence)
+```
+
+Each endpoint also has a `decision_id`, so the answer a dispatcher acted on can be found again.
+
+Place roles are **experimental**: the rules have been tested on development sentences, not yet
+scored on held-out text.

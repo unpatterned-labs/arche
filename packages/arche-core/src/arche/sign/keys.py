@@ -158,6 +158,7 @@ def generate_keypair() -> Keypair:
 
     Examples
     --------
+    >>> from arche.sign import generate_keypair
     >>> kp = generate_keypair()
     >>> kp.did_key.startswith("did:key:z6Mk")
     True
@@ -200,6 +201,7 @@ def load_public_key(source: str | bytes) -> Ed25519PublicKey:
 
     Examples
     --------
+    >>> from arche.sign import generate_keypair, load_public_key
     >>> kp = generate_keypair()
     >>> pk = load_public_key(kp.did_key)
     >>> pk.public_bytes_raw() == kp.public_key.public_bytes_raw()

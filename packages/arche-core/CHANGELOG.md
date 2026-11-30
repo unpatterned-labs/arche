@@ -4,6 +4,17 @@ All notable changes to `arche-core` are documented here. Format loosely follows 
 
 ## [Unreleased]
 
+### Added
+- **`extract_times(text, anchor=..., propose=...)`: a language model for the time expressions the rules miss, without letting it write a date.** `propose` takes any callable from chat messages to the model's text, or an `LLMConfig`, as `extract_places` does. The rules run first and the model is shown what they found. It answers in a closed form that points at the text: the verbatim span, the numbers in it, a weekday, month or day word, and the words that set the part of day (`tonight`, `pm`, `usiku`) or a deadline (`by`, `before`, `around`). The rules check that every number and word is written in the span and every cue sits next to it, read each cue with their own tables, and compute the date from the anchor. A proposal that fails is dropped; a cue that fails is removed, so a clock time with no word for evening keeps both readings. The rules' mentions stand; a verified proposal is added where they found nothing, or completes one mention with a clock time it lacked on the same day ("by Friday" and "Friday at seven pm" become "by Friday at seven pm", still a deadline). The result is a `TimeMentions` list whose `proposal` holds the model, the prompt digest, and every dropped, downgraded or superseded proposal. Not yet scored: it is arm B of the next sealed time test.
+- **`llms.txt` at the documentation site's root**, for language models and agents writing code against arche: the rules that change what correct code looks like (three outcomes, branch on the decision and not the score, no anchor no date, models propose and rules decide) and a short example per task. Its examples run in the docs test.
+
+### Changed
+- **Docstrings follow the NumPy format, and their examples run.** `extract_times`, `TimeMention`, `TimeMentions`, `arche.retrieval.models`, `model_info`, `model_path` and `TextEncoder.from_pretrained` now document every parameter, the return value, what they raise, and examples that are run as doctests. A new test holds every public name to that standard; the names written before it are listed and the list can only shrink. Three `arche.sign` examples that had never run (missing imports, an undefined name, a wrong output) were fixed.
+- **The API reference is generated from the docstrings** (mkdocstrings, NumPy style): one page per public module under Reference, with every signature, parameter, return value and example. The hand-written Python API page stays as the overview and links into it. The docs build reads the source without importing it; the names `arche` and `arche.llm` load lazily are added by a small griffe extension in `docs-site/`.
+
+### Fixed
+- **A sentence's full stop is no longer part of a time mention, and no longer hides a short date.** "Come at 5pm." gives `5pm`, not `5pm.`, and the same holds for weekdays, month names and repeats ("every Saturday."). "We meet on 3/12." was not read at all: the short date pattern refused any dot after it, and now refuses only a dot followed by a digit ("3/12.5"). An abbreviation keeps its own dot: `5 p.m.`, `Fri.`, `5 Sept.`.
+
 ## [0.13.0] — 2026-11-29
 
 ### Added

@@ -1,0 +1,98 @@
+# Mask the personal data first
+
+The call notes name customers and give their phones and emails. Before the notes go to an
+analyst, a model or another team, the personal data comes out. What counts as personal data, and
+what must happen to it, is set by a statute, so arche asks which one applies.
+
+```{python}
+import arche
+from pathlib import Path
+
+notes = [line.split(": ", 1) for line in Path("data/notes.txt").read_text().splitlines() if line]
+for jurisdiction, text in notes:
+    print(jurisdiction, "|", text)
+```
+
+Each note starts with its country. That is the `jurisdiction`: `NG` selects Nigeria's Data
+Protection Act 2023, `KE` Kenya's Data Protection Act 2019.
+
+## Find it
+
+`detect_pii` returns spans: a category, the offsets, and the statute section that makes it
+personal data. It never returns the value itself. `backend="basic"` uses rules only, so the
+output here is the same on every install; the default, `auto`, adds a model when one is installed.
+
+```{python}
+for jurisdiction, text in notes:
+    for d in arche.detect_pii(text, jurisdiction=jurisdiction, backend="basic"):
+        print(jurisdiction, d.category, d.start, d.end, "|", d.regulatory_citation)
+```
+
+The Nigerian note gives three name spans: `Amaka`, `Obi`, and `obi` again inside the email
+address. The email span covers it, and the masked copy below shows each value removed once.
+
+## Remove it
+
+`deidentify` makes a copy with the personal data removed. `method` says how: `mask` writes the
+category, `token` writes a stable token, `drop` removes the value, and `statute` (the default)
+lets the statute decide per category.
+
+```{python}
+jurisdiction, text = notes[0]
+for method in ("mask", "token", "drop"):
+    copy = arche.deidentify(text, jurisdiction=jurisdiction, backend="basic", method=method)
+    print(f"{method:5} | {copy.text}")
+```
+
+Without a salt, the tokens above change from one run to the next. Give `deidentify` a `salt`, a
+secret of your own, and a token stands for the same value every time, so two masked copies can
+still be joined on it, while another organisation with another salt mints different tokens:
+
+```{python}
+a = arche.deidentify(text, jurisdiction="NG", backend="basic", method="token", salt="tamu-ops")
+b = arche.deidentify(text, jurisdiction="NG", backend="basic", method="token", salt="tamu-ops")
+c = arche.deidentify(text, jurisdiction="NG", backend="basic", method="token", salt="another-org")
+print(a.text == b.text, a.text == c.text)
+```
+
+## What the copy carries
+
+The copy is a decision, with an id. The id is a hash over what was found and the versions that
+found it, so the same text under the same statute and method always gets the same id.
+
+```{python}
+copy = arche.deidentify(text, jurisdiction="NG", backend="basic", method="mask")
+print(copy.by_category())
+print(copy.statute, copy.decision_id[:24])
+print(copy.decision_id == arche.deidentify(text, jurisdiction="NG", backend="basic",
+                                           method="mask").decision_id)
+```
+
+`spans()` is the report you can keep or share: offsets, categories and citations, no values.
+
+```{python}
+for s in copy.spans():
+    print(s["category"], s["start"], s["end"], s["action"], s["citation"], s["detector"])
+```
+
+The Kenyan note, under the Kenyan statute:
+
+```{python}
+ke = arche.deidentify(notes[1][1], jurisdiction="KE", backend="basic", method="mask")
+print(ke.statute, "|", ke.text)
+```
+
+## No statute, no answer
+
+Without a jurisdiction, arche looks for evidence of the country in the text. A phone number on
+its own is not enough, and arche refuses rather than guess, because a redaction under the wrong
+statute looks correct and is not.
+
+```{python}
+try:
+    arche.detect_pii("Call me on 0803 123 4567.", backend="basic")
+except Exception as e:
+    print(type(e).__name__)
+```
+
+From here on the book uses the masked notes, or no notes at all.

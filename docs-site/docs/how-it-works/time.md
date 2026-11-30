@@ -1,0 +1,153 @@
+# Time in text
+
+At the end of this page you can read the time expressions in a message (deadlines, clock times, relative days, Swahili and Hausa time), see when arche is unsure and why, and add a language model for what the rules miss without letting it write a date.
+
+```python
+from datetime import datetime
+
+from arche.time import extract_times
+
+anchor = datetime(2026, 11, 25, 9, 0)   # when the message was written: a Wednesday morning
+text = ("Deliver by Friday 5pm, please. If that fails, any time next week; "
+        "invoices are due 30 days after delivery.")
+for m in extract_times(text, anchor=anchor):
+    print(f"{m.text!r:26} {m.type:9} {m.value!s:17} {m.mod!s:13} {m.start} -> {m.end}")
+```
+
+```text
+'by Friday 5pm'            datetime  2026-11-27T17:00  ON_OR_BEFORE  2026-11-27T17:00 -> 2026-11-27T17:01
+'next week'                date      2026-W49          None          2026-11-30 -> 2026-12-07
+'30 days after delivery'   date      None              ON_OR_BEFORE  None -> None
+```
+
+Each expression comes back as a `TimeMention`: its words and `span`, a `type`, a TIMEX3-style `value`, the interval it covers (`start` inclusive, `end` exclusive), and `mod` when it is a limit rather than a moment. "30 days after delivery" has no date because the text gives none for the delivery; it keeps `offset={"days": 30}` and `relative_to="event:delivery"`.
+
+`arche.time` is **experimental**. Its first version was scored once on a sealed set of 200 texts: 86% of expressions found and 75% resolved exactly, against pass marks of 90%. The current rules were built on a separate development set and have not yet been scored on held-out text. See [How arche improves a match](improving-a-match.md).
+
+## No anchor, no date
+
+"Tomorrow" means nothing until you say when the text was written. Without `anchor=`, a relative expression keeps its offset and gets no date. arche never assumes the text was written today.
+
+```python
+for m in extract_times("See you tomorrow, in 3 days at the latest."):
+    print(m.text, "|", m.value, m.offset, m.relative_to)
+```
+
+```text
+tomorrow | None {'days': 1} anchor
+in 3 days | None {'days': 3} anchor
+```
+
+## Ambiguity is said, not hidden
+
+An hour with no word for morning or evening, a numeric date that is a real day both ways round, "next Friday": each comes back with `ambiguous=True` and every reading in `alternatives`. `start` and `end` hold the first, which is the more likely one.
+
+```python
+m = extract_times("Call me at 8.", anchor=anchor)[0]
+print(m.ambiguous, [start for start, _ in m.alternatives])
+
+for jurisdiction in (None, "US"):
+    m = extract_times("We will meet on 3/12 at the depot.", anchor=anchor,
+                      jurisdiction=jurisdiction)[0]
+    print(jurisdiction, m.value, [start for start, _ in m.alternatives])
+```
+
+```text
+True ['2026-11-25T20:00', '2026-11-25T08:00']
+None 2026-12-03 ['2026-12-03', '2027-03-12']
+US 2027-03-12 ['2027-03-12', '2026-12-03']
+```
+
+`jurisdiction="US"` reads 3/12 as March 12, and every other value as December 3. The tense of the sentence also orders the readings: in a sentence about the past, the reading that has already happened comes first. Show an ambiguous reading to a person as ambiguous.
+
+## Languages and local usage
+
+Swahili time counts from sunrise, so `saa mbili asubuhi` (the second hour of the morning) is 08:00 and `saa nne usiku` is 22:00. Nigerian `next tomorrow` is the day after tomorrow. Hausa (`gobe da safe`, tomorrow morning) is recognised by its function words, and Yoruba and Hausa day words written without tone marks are read when you pass `language="yo"` or `"ha"`.
+
+```python
+for text in ["Tutaonana saa mbili asubuhi kesho.", "Mzigo utafika saa nne usiku.",
+             "I will come next tomorrow.", "Za mu hadu gobe da safe."]:
+    for m in extract_times(text, anchor=anchor):
+        print(f"{m.text!r:26} {m.value:17} {m.language}")
+```
+
+```text
+'saa mbili asubuhi kesho'  2026-11-26T08:00  sw
+'saa nne usiku'            2026-11-25T22:00  sw
+'next tomorrow'            2026-11-27        pcm
+'gobe da safe'             2026-11-26TMO     ha
+```
+
+`TMO` in a value is TIMEX3 for morning: the day is known, the hour is not.
+
+## Business days, ranges and repeats
+
+Business days skip `weekend` (Saturday and Sunday by default) and the dates in `holidays`. arche ships no holiday calendar, so pass the one that applies.
+
+```python
+for m in extract_times("Refunds take 5 business days from today.", anchor=anchor,
+                       holidays=["2026-11-27"]):
+    print(m.text, "|", m.value)
+for m in extract_times("Open Monday to Friday 8-5, and every Saturday.", anchor=anchor):
+    print(m.text, "|", m.type, m.value)
+```
+
+```text
+5 business days from today | 2026-12-03
+Monday to Friday | range 2026-11-30/2026-12-04
+8-5 | range 2026-11-25T08:00/2026-11-25T17:00
+every Saturday | set XXXX-WXX-6
+```
+
+With Friday 27 November a holiday, the fifth business day after Wednesday 25 November is Thursday 3 December.
+
+## Adding a language model
+
+`propose=` adds a model for the expressions the rules miss or read only in part. It takes any callable from chat messages to the model's text, or an `arche.llm.LLMConfig`. The rules run first and the model is shown what they found.
+
+**The model never writes a date.** It answers in a closed form that points at the text: the verbatim span, the numbers in it, a weekday or month, and the words that set the part of the day or a limit. The rules check that every number and word is written in the span and every cue sits next to it, read the cues with their own tables, and compute the date from the anchor. Below, a stand-in model makes one good proposal and one it has no right to:
+
+```python
+import json
+
+def model(messages):
+    return json.dumps([
+        {"text": "tonight around eight", "day": {"days_from_anchor": 0},
+         "clock": {"hour": 8}, "part_cue": "tonight", "mark_cue": "around"},
+        {"text": "around eight", "clock": {"hour": 20}},
+    ])
+
+text = "Bring the cold box tonight around eight."
+print([m.text for m in extract_times(text, anchor=anchor)])
+found = extract_times(text, anchor=anchor, propose=model)
+print([(m.text, m.value, m.mod) for m in found])
+print(found.proposal.violations)
+```
+
+```text
+['tonight']
+[('tonight around eight', '2026-11-25T20:00', 'APPROX')]
+["proposal[1] ('around eight'): hour 20 is not written in the span"]
+```
+
+The rules read only "tonight". The first proposal completes it: the hour is written ("eight"), "tonight" says evening, and "around" is in the rules' own table as `APPROX`. The second is dropped, because the text never says 20. What else holds:
+
+- The rules' own mentions stand. A proposal is added where they found nothing, or completes one mention with a clock time it lacked, on the same day; any other overlap is recorded in `found.proposal.superseded` and ignored.
+- A cue that fails (a word for evening that is not next to the span, a limit word the rules do not read as one) is removed and recorded in `found.proposal.downgrades`. A clock time with no supported word for morning or evening keeps both readings.
+- A model's reading carries confidence 0.6, below every rule reading.
+- The anchor is never sent to the model. `found.proposal.pins()` records the model and the prompt digest, and says the proposal step is not reproducible: the verification step is.
+
+This hook has not been scored. It is the second arm of the next sealed time test, against the rules alone.
+
+## What it does not read yet
+
+Found while building the current rules, and left for the next version or for the model:
+
+- implicit deadlines ("it must end two days before the hearing");
+- "the following Monday" counted from a date in the text, not the anchor;
+- a weekday joined to a clock range ("Monday to Friday 8-5" is two mentions), and a repeat joined to a part of day ("every Saturday morning");
+- a range whose end is before its start, seasons, "mid-November", "week commencing".
+
+## Reference
+
+`extract_times(text, *, anchor=None, jurisdiction=None, language=None, weekend=(5, 6), holidays=(), propose=None)` returns a `TimeMentions` list of `TimeMention`. Every parameter and field is documented in the docstrings (`help(extract_times)`), with examples that run as tests.

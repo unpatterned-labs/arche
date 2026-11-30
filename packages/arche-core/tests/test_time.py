@@ -135,7 +135,7 @@ def test_a_date_with_no_year_and_no_tense_is_the_nearest_one():
     got = extract_times("Last posting date for Christmas is 18 December.",
                         anchor="2026-12-02T12:00")
     assert [(m.text, m.start) for m in got] == [
-        ("Christmas", "2026-12-25"), ("18 December.", "2026-12-18")
+        ("Christmas", "2026-12-25"), ("18 December", "2026-12-18")
     ]
     assert one("dem ship am 1st Nov", anchor="2026-11-09T13:00").start == "2026-11-01"
     assert one("Estimated arrival: Feb 3.", anchor="2027-01-25T08:00").start == "2027-02-03"
@@ -233,3 +233,32 @@ def test_text_past_20000_characters_is_read_in_parts():
     assert len(got) == 801
     last = got[-1]
     assert (last.start, text[last.span[0]:last.span[1]]) == ("2026-04-09", last.text)
+
+
+@pytest.mark.parametrize(
+    ("text", "span"),
+    [
+        ("We will meet on 3/12.", "3/12"),
+        ("Come at 5pm.", "5pm"),
+        ("Meet at 5.30pm.", "5.30pm"),
+        ("Open every Saturday.", "every Saturday"),
+        ("See you on Friday.", "on Friday"),
+        ("Ends 5pm. Then we go.", "5pm"),
+        # an abbreviation keeps its own full stop
+        ("Opened at 5 p.m.", "5 p.m."),
+        ("See you Fri.", "Fri."),
+        ("Due 5 Sept.", "5 Sept."),
+    ],
+)
+def test_a_sentence_full_stop_is_not_part_of_the_mention(text, span):
+    from datetime import datetime
+
+    found = extract_times(text, anchor=datetime(2026, 11, 25, 9, 0))
+    assert [m.text for m in found] == [span]
+    assert text[found[0].span[0] : found[0].span[1]] == span
+
+
+def test_a_dot_before_a_digit_is_still_not_a_short_date():
+    from datetime import datetime
+
+    assert extract_times("Mix 3/12.5 ml of it.", anchor=datetime(2026, 11, 25)) == []

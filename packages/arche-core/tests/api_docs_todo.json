@@ -1,0 +1,385 @@
+{
+ "arche.Detection": [
+  "parameters: id, category, text, start, end, confidence, detector, identity_class, sensitivity_tier, regulatory_citation, metadata",
+  "Examples"
+ ],
+ "arche.DocumentReport": [
+  "parameters: records, decisions, detections, record_provenance, metadata, provenance, errors, jurisdiction, entity, jurisdictions, jurisdiction_conflicts, timing, review_fields",
+  "Examples"
+ ],
+ "arche.Pipeline": [
+  "parameters: jurisdiction, statute, detectors, address_parsing, audit, tokenize_salt, overlays, transparency_notice, on_uncovered, backend",
+  "Examples"
+ ],
+ "arche.Receipt": [
+  "parameters: identity, action, basis, score, factors, field_weights, explanation, gate, vetoes, reference_id_a, reference_id_b, decision_id, entity_id, reference_a, reference_b, jurisdiction, pins",
+  "Examples"
+ ],
+ "arche.Result": [
+  "parameters: document_hash, detections, addresses, policy_outcomes, redacted_text, audit_log, metadata",
+  "Examples"
+ ],
+ "arche.SpatialMention": [
+  "parameters: action_role, target_text, span, confidence, relation_kind, reference_text, reference_qualifier, access_hint, street_number, street, street_suffix_known, cue, evidence",
+  "Examples"
+ ],
+ "arche.addr.Address": [
+  "parameters: raw, span, components, country_inferred, country_confidence, confidence, gers_id, placekey, lat_lon_estimate",
+  "Examples"
+ ],
+ "arche.addr.AddressComponents": [
+  "parameters: plot, unit, street_number, street, anchor, anchor_type, neighborhood, area, city, region, country, postal_code",
+  "Examples"
+ ],
+ "arche.addr.DocumentAddressMention": [
+  "parameters: role, text, span, cue, cue_span, cue_rule, cue_phrase, cue_form, confidence, evidence, address, jurisdiction, jurisdiction_confidence, pack",
+  "Examples"
+ ],
+ "arche.addr.DocumentRolePack": [
+  "one-line summary",
+  "parameters: name, version, rules, max_gap, max_gap_lines",
+  "Examples"
+ ],
+ "arche.addr.GoldSentence": [
+  "one-line summary",
+  "parameters: id, text, register, jurisdiction, places, note",
+  "Examples"
+ ],
+ "arche.addr.PlaceGrade": [
+  "parameters: per_role, span_tp, span_fp, span_fn, cue_correct, cue_total, abstentions, pack",
+  "Examples"
+ ],
+ "arche.addr.PlaceMention": [
+  "parameters: role, text, span, cue, cue_span, cue_rule, cue_phrase, confidence, evidence, address, jurisdiction, jurisdiction_confidence",
+  "Examples"
+ ],
+ "arche.addr.RolePack": [
+  "one-line summary",
+  "parameters: name, version, rules, max_gap, fillers",
+  "Examples"
+ ],
+ "arche.addr.extract_anchor": [
+  "parameters: text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.extract_document_address_roles": [
+  "parameters: text, rules",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.extract_unit": [
+  "parameters: text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.grade_document_addresses": [
+  "parameters: gold, predictions, match, pack",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.grade_places": [
+  "parameters: gold, predictions, match, pack, roles",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.infer_jurisdiction": [
+  "parameters: text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.load_document_gold": [
+  "parameters: name",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.load_document_role_pack": [
+  "parameters: path",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.load_gold": [
+  "parameters: name",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.load_role_pack": [
+  "parameters: path",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.normalise_gb_postcode": [
+  "parameters: s",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.normalize_landmark": [
+  "parameters: text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.parse_address": [
+  "parameters: text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.parse_addresses": [
+  "parameters: text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.addr.parse_locality": [
+  "parameters: text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.attach": [
+  "parameters: uri, record_key",
+  "Returns",
+  "Examples"
+ ],
+ "arche.attest.AttestationCheck": [
+  "parameters: valid, trusted, signer, tool, decision_ids, inputs_match, response_match, problems",
+  "Examples"
+ ],
+ "arche.attest.attest": [
+  "parameters: tool, inputs, response, keypair, caller, decision_ids, issued_at",
+  "Returns",
+  "Examples"
+ ],
+ "arche.attest.decision_ids_in": [
+  "parameters: response",
+  "Returns",
+  "Examples"
+ ],
+ "arche.attest.signing_key": [
+  "parameters: path",
+  "Returns",
+  "Examples"
+ ],
+ "arche.attest.verify_attestation": [
+  "parameters: envelope, inputs, response, public_key, resolver",
+  "Returns",
+  "Examples"
+ ],
+ "arche.compare": [
+  "one-line summary",
+  "parameters: a, b, entity, store, kwargs",
+  "Examples"
+ ],
+ "arche.dedupe": [
+  "one-line summary",
+  "parameters: records, comparators, entity, tf, decl, schema, store, kwargs",
+  "Examples"
+ ],
+ "arche.deidentify": [
+  "parameters: text, jurisdiction, backend, method, statute, salt, store",
+  "Returns",
+  "Examples"
+ ],
+ "arche.describe": [
+  "parameters: entity",
+  "Returns",
+  "Examples"
+ ],
+ "arche.detect_pii": [
+  "parameters: text, jurisdiction, backend, statute",
+  "Returns",
+  "Examples"
+ ],
+ "arche.extract_places": [
+  "parameters: text, rules, propose",
+  "Returns",
+  "Examples"
+ ],
+ "arche.find": [
+  "one-line summary",
+  "parameters: query, within, comparators, entity, tf, decl, schema, ambiguity_margin, store, kwargs",
+  "Examples"
+ ],
+ "arche.llm.DeclaredExtraction": [
+  "parameters: record, reference, violations, model, prompt_sha256",
+  "Examples"
+ ],
+ "arche.llm.Divergence": [
+  "one-line summary",
+  "parameters: a_id, b_id, engine, judge, score, evidence",
+  "Examples"
+ ],
+ "arche.llm.HarnessReport": [
+  "parameters: total_pairs, scored_pairs, engine_abstained, judge_unsure, agreements, divergences, by_engine",
+  "Examples"
+ ],
+ "arche.llm.LLMConfig": [
+  "parameters: provider, model, api_key, base_url, temperature, max_tokens, timeout, extra",
+  "Examples"
+ ],
+ "arche.llm.LLMPlaceExtraction": [
+  "parameters: mentions, violations, downgrades, model, prompt_sha256, pack",
+  "Examples"
+ ],
+ "arche.llm.build_messages": [
+  "parameters: decl, text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.llm.build_places_messages": [
+  "parameters: pack, text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.llm.extract_declared": [
+  "parameters: text, decl, config, complete_fn, model",
+  "Returns",
+  "Examples"
+ ],
+ "arche.llm.extract_places_llm": [
+  "parameters: text, config, complete_fn, model, rules",
+  "Returns",
+  "Examples"
+ ],
+ "arche.llm.grade_extractions": [
+  "parameters: extractions, decl",
+  "Returns",
+  "Examples"
+ ],
+ "arche.llm.grade_pairs": [
+  "parameters: decl, pairs, judge, jurisdiction",
+  "Returns",
+  "Examples"
+ ],
+ "arche.match": [
+  "parameters: b, jurisdiction, entity_type",
+  "Examples"
+ ],
+ "arche.read_metadata": [
+  "parameters: source, backend",
+  "Returns",
+  "Examples"
+ ],
+ "arche.reconcile": [
+  "one-line summary",
+  "parameters: list_a, list_b, comparators, entity, tf, decl, schema, store, kwargs",
+  "Examples"
+ ],
+ "arche.resolve_documents": [
+  "parameters: source, entity, jurisdiction, candidates, max_candidate_pairs, quiet, progress, extraction_backend, store",
+  "Returns",
+  "Examples"
+ ],
+ "arche.resolve_place_request": [
+  "parameters: text, action, sources, policy, now, store",
+  "Returns",
+  "Examples"
+ ],
+ "arche.retrieval.CharNgramIndex": [
+  "parameters: texts, n",
+  "Examples"
+ ],
+ "arche.retrieval.EncoderIndex": [
+  "parameters: texts, encoder",
+  "Examples"
+ ],
+ "arche.retrieval.IndexedReference": [
+  "parameters: records, name, retriever, fields, release, licence, id_field",
+  "Examples"
+ ],
+ "arche.retrieval.TextEncoder": [
+  "parameters: model, prefix, max_length, batch_size, device, threads",
+  "Examples"
+ ],
+ "arche.retrieval.record_text": [
+  "one-line summary",
+  "parameters: record, fields, sep",
+  "Returns",
+  "Examples"
+ ],
+ "arche.retrieval.weights_digest": [
+  "parameters: path",
+  "Returns",
+  "Examples"
+ ],
+ "arche.schema": [
+  "parameters: source",
+  "Returns",
+  "Examples"
+ ],
+ "arche.sign.ArcheSignedDocument": [
+  "parameters: doc_hash, redacted_text, detections, addresses, policy_outcomes, issuer, issued_at, expires_at, purpose, jurisdiction, statute, schema_version",
+  "Examples"
+ ],
+ "arche.sign.Keypair": [
+  "parameters: private_key, public_key, did_key",
+  "Examples"
+ ],
+ "arche.sign.SignWorkflow": [
+  "parameters: jurisdiction, statute, detectors, tokenize_salt, pipeline"
+ ],
+ "arche.sign.SignatureVerificationError": [
+  "one-line summary",
+  "parameters: message, result",
+  "Examples"
+ ],
+ "arche.sign.VerificationResult": [
+  "parameters: valid, header, payload, kid, error, key_source, trusted",
+  "Examples"
+ ],
+ "arche.sign.VerifyExtractResult": [
+  "parameters: signature_valid, envelope, issuer_did, issued_at, statute_at_signing, schema_version, expired, header, error, signature_trusted, key_source",
+  "Examples"
+ ],
+ "arche.sign.VerifyExtractWorkflow": [
+  "parameters: public_key, resolver, strict, require_purpose, require_jurisdiction, check_expiry"
+ ],
+ "arche.sign.decode_did_key": [
+  "parameters: did",
+  "Returns",
+  "Examples"
+ ],
+ "arche.sign.document_hash": [
+  "parameters: text",
+  "Returns",
+  "Examples"
+ ],
+ "arche.sign.encode_did_key": [
+  "parameters: public_key",
+  "Returns",
+  "Examples"
+ ],
+ "arche.sign.export_private_pem": [
+  "parameters: keypair, password",
+  "Returns",
+  "Examples"
+ ],
+ "arche.sign.export_public_pem": [
+  "parameters: keypair_or_public",
+  "Returns",
+  "Examples"
+ ],
+ "arche.sign.generate_keypair": [
+  "Returns"
+ ],
+ "arche.sign.load_private_key_pem": [
+  "one-line summary",
+  "parameters: data, password",
+  "Returns",
+  "Examples"
+ ],
+ "arche.sign.load_public_key": [
+  "parameters: source",
+  "Returns"
+ ],
+ "arche.sign.save_private_key": [
+  "parameters: keypair, path, password",
+  "Examples"
+ ],
+ "arche.sign.sign": [
+  "parameters: payload, private_key, kid, typ, detached, extra_header",
+  "Examples"
+ ],
+ "arche.sign.verify": [
+  "parameters: jws_compact, public_key, resolver, detached_payload, allow_did_key_from_kid",
+  "Returns",
+  "Examples"
+ ]
+}

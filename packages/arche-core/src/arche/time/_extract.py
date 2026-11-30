@@ -224,16 +224,53 @@ _NOT_TIME_AFTER = re.compile(
 
 @dataclass(frozen=True)
 class TimeMention:
-    """One time expression and what it means.
+    """One time expression and what it means, as :func:`extract_times` returns it.
 
-    ``type`` is ``date``, ``time``, ``datetime``, ``duration``, ``set`` or
-    ``range``. ``start``/``end`` (ISO, end exclusive) are set when the
-    expression names an interval and the anchor allows it; a date is written
-    ``YYYY-MM-DD``, anything finer ``YYYY-MM-DDTHH:MM``. ``value`` is
-    TIMEX3-style (``2026-03-15``, ``2026-03-15T16:00``, ``P3D``, ``XXXX-12-25``,
-    ``2026-W12``, ``XXXX-WXX-2``). ``offset`` records a relative expression
-    ("in 3 days": ``{"days": 3}``) and what it counts from (``relative_to``:
-    ``anchor`` or ``previous``, the time before it in the text).
+    Attributes
+    ----------
+    text : str
+        The words of the expression, verbatim.
+    span : tuple of (int, int)
+        Character offsets of ``text`` in the source, end exclusive.
+    type : str
+        ``"date"``, ``"time"``, ``"datetime"``, ``"duration"``, ``"set"`` (a
+        repeat, "every Monday") or ``"range"``.
+    value : str or None
+        TIMEX3-style: ``2026-03-15``, ``2026-03-15T16:00``, ``P3D``,
+        ``XXXX-12-25``, ``2026-W12``, ``XXXX-WXX-2``; a part of day as
+        ``2026-11-27TNI`` (night), ``TMO``, ``TAF``, ``TEV``.
+    start, end : str or None
+        The interval the expression covers, ISO, ``end`` exclusive: a date as
+        ``YYYY-MM-DD``, anything finer as ``YYYY-MM-DDTHH:MM``. ``None`` when
+        the expression has no interval or the anchor does not allow one.
+    mod : str or None
+        A TIMEX3 modifier: ``ON_OR_BEFORE`` ("by"), ``BEFORE``, ``AFTER``
+        ("since", "from"), ``ON_OR_AFTER``, ``APPROX`` ("around"), ``START``.
+    ambiguous : bool
+        True when the words allow more than one reading.
+    alternatives : tuple of (str, str)
+        Every reading as a ``(start, end)`` pair when ``ambiguous``; the first
+        is the one in ``start`` and ``end``.
+    offset : dict or None
+        A relative expression's offset, such as ``{"days": 3}``.
+    relative_to : str or None
+        What ``offset`` counts from: ``"anchor"``, ``"previous"`` (the time
+        before it in the text), ``"following"``, or ``"event:<word>"``.
+    cue : str or None
+        The words that set the reading, so it can be checked against the text.
+    confidence : float
+        How sure the reader is, in [0, 1]. Calibration, not contract.
+    language : str
+        ``"en"``, ``"pcm"`` (Nigerian English: "next tomorrow"), ``"sw"``, ``"yo"`` or ``"ha"``.
+
+    Examples
+    --------
+    >>> from arche.time import extract_times
+    >>> m = extract_times("in two weeks", anchor="2026-11-25")[0]
+    >>> m.type, m.value, m.offset
+    ('date', '2026-12-09', {'weeks': 2})
+    >>> sorted(m.to_dict())[:4]
+    ['alternatives', 'ambiguous', 'confidence', 'cue']
     """
 
     text: str
@@ -490,7 +527,7 @@ _RE_ABS = [  # full dates
             r"(?i)(?<![\w.-])(?:the\s+)?(?P<d>\d{1,2})(?:st|nd|rd|th)(?!\s*(?:floor|time|edition|place|anniversary|birthday|grade|class|year|street))(?![\w])"
         ),
     ),
-    ("short", re.compile(_B + r"(?P<a>\d{1,2})/(?P<b>\d{1,2})(?![\w/.-]|:\d)")),
+    ("short", re.compile(_B + r"(?P<a>\d{1,2})/(?P<b>\d{1,2})(?![\w/-]|[.:]\d)")),
 ]
 _RE_CLOCK = re.compile(
     _B + r"(?:(?P<h>\d{1,2})(?:[:.](?P<mi>\d{2}))?\s*(?P<ap>a\.?\s?m\.?|p\.?\s?m\.?|am|pm)(?![\w])"
@@ -1636,6 +1673,25 @@ def _sw_weekday(m: re.Match, c: _Ctx) -> _Atom:
     return a
 
 
+# Words whose full stop is their own, not the sentence's: "Fri.", "Dec.", "hrs.", "p.m.".
+_ABBREV = (
+    {w for w in _WD_FORMS if w not in _WEEKDAYS}
+    | {w for w in _MONTHS if len(w) < 5 and w not in ("may", "june", "july")}
+    | {"hr", "hrs", "min", "mins", "wk", "wks", "mth", "mths", "yr", "yrs", "approx"}
+)
+_LAST_WORD = re.compile(r"(?:[A-Za-z]\.)*[A-Za-z]+$")
+
+
+def _drop_stop(text: str, start: int, end: int) -> int:
+    """``end`` without a sentence's full stop: "5pm." ends at "5pm", "5 p.m." keeps its dot."""
+    if end - start < 2 or text[end - 1] != ".":
+        return end
+    word = _LAST_WORD.search(text, start, end - 1)
+    if word and ("." in word.group() or word.group().lower() in _ABBREV):
+        return end
+    return end - 1
+
+
 def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
     # 1. day + clock/part (either order), part + clock
     merged: list[list[_Atom]] = []
@@ -1901,10 +1957,11 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
         )
         if a.grain == "minute" and a.kind_out == "date":
             grain = "minute"
+        stop = _drop_stop(text, a.start, a.end)
         final.append(
             TimeMention(
-                text=text[a.start : a.end],
-                span=(a.start, a.end),
+                text=text[a.start : stop],
+                span=(a.start, stop),
                 type=a.kind_out,
                 value=a.value,
                 start=_iso(a.lo, grain) if a.lo else None,
@@ -1922,6 +1979,26 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
     return final
 
 
+class TimeMentions(list):
+    """The mentions :func:`extract_times` found: a list of :class:`TimeMention`.
+
+    Attributes
+    ----------
+    proposal : LLMTimeExtraction or None
+        What a model proposed and how verification treated it, when
+        ``extract_times`` was given ``propose``; otherwise ``None``.
+
+    Examples
+    --------
+    >>> from arche.time import extract_times
+    >>> found = extract_times("tomorrow", anchor="2026-11-25")
+    >>> isinstance(found, list), found.proposal
+    (True, None)
+    """
+
+    proposal: Any = None
+
+
 def extract_times(
     text: str,
     *,
@@ -1930,26 +2007,107 @@ def extract_times(
     language: str | None = None,
     weekend: tuple[int, ...] = (5, 6),
     holidays: Iterable[_dt.date | str] = (),
-) -> list[TimeMention]:
-    """Every time expression in ``text``, in order, resolved against ``anchor`` when given.
+    propose: Any = None,
+) -> TimeMentions:
+    """Find every time expression in a text and work out what it means.
 
-    ``anchor`` is when the text was written (a ``datetime``, ``date`` or ISO
-    string). ``jurisdiction`` sets numeric date order: ``US`` reads 3/12 as
-    March 12, everywhere else December 3, and both are returned when both are
-    real days. ``language`` (``yo``, ``ha``) admits Yoruba and Hausa day words
-    written without tone marks.
+    Parameters
+    ----------
+    text : str
+        The text to read. Text longer than 20,000 characters is read in parts
+        of at most that size, cut at a sentence end, so the time a call takes
+        stays linear in the length.
+    anchor : datetime, date or str, optional
+        When the text was written (an ISO string is accepted). Relative
+        expressions ("tomorrow", "in two weeks", "next Friday") are resolved
+        against it. Without it they come back as an ``offset`` with no date:
+        arche never assumes the text was written today.
+    jurisdiction : str, optional
+        Sets numeric date order: ``"US"`` reads 3/12 as March 12, every other
+        value (and ``None``) as December 3. When both readings are real days,
+        both are returned.
+    language : str, optional
+        ``"yo"`` or ``"ha"`` admits Yoruba or Hausa day words written without
+        tone marks (``ola``, ``gobe``), which are otherwise read only when the
+        text has enough Hausa function words to tell.
+    weekend : tuple of int, default (5, 6)
+        Weekday numbers (Monday is 0) skipped when counting business or
+        working days.
+    holidays : iterable of date or str, default ()
+        Dates also skipped when counting business days. arche ships no holiday
+        calendar: pass the one that applies, or the count skips weekends only.
+    propose : callable or LLMConfig, optional
+        Adds a language model for what the rules miss: any callable taking the
+        chat messages and returning the model's text, or an
+        :class:`arche.llm.LLMConfig`. The rules run first and the model is
+        shown what they found. It never writes a date: it points at the span,
+        the numbers in it and the words that set the part of day or a
+        deadline, and the rules check each against the text and compute the
+        date from ``anchor``. The rules' own mentions stand; a verified
+        proposal is added where they found nothing, or completes one mention
+        with a clock time it lacked, on the same day. See
+        :mod:`arche.llm.temporal`.
 
-    Business and working days ("5 business days from today", "3-5 working
-    days") skip ``weekend`` (weekday numbers, Monday 0; Saturday and Sunday by
-    default) and the dates in ``holidays``. arche ships no holiday calendar:
-    pass the one that applies, or the count is weekends only. A period counted
-    from an event the text gives no date for ("30 days after invoice") keeps its
-    offset and ``relative_to="event:invoice"``, and no date.
+    Returns
+    -------
+    TimeMentions
+        A list of :class:`TimeMention`, in text order. Its ``proposal``
+        attribute is ``None`` without a model, and otherwise an
+        :class:`arche.llm.temporal.LLMTimeExtraction` holding the model, the
+        prompt digest, and every dropped, downgraded or superseded proposal.
 
-    Text longer than 20,000 characters is read in parts of at most that size,
-    split at the end of a sentence, so the time a call takes stays linear in
-    the length. A date counted from another date ("two days later") is resolved
-    within its part.
+    Raises
+    ------
+    ValueError
+        With ``propose``, when the model's answer is not a JSON array.
+
+    See Also
+    --------
+    arche.extract_places : places in free text and the role each plays.
+
+    Notes
+    -----
+    Three rules hold throughout. No anchor, no date. Ambiguity is said, not
+    hidden: "by 6" (morning or evening), "3/12" and "next Friday" come back
+    with ``ambiguous=True`` and every reading in ``alternatives``, the more
+    common first. The words decide: each mention carries the ``cue`` that set
+    it.
+
+    A period counted from an event the text gives no date for ("30 days after
+    invoice") keeps its offset and ``relative_to="event:invoice"``, and no
+    date. A date counted from another date ("two days later") is resolved
+    within its part of a long text.
+
+    Swahili time counts from sunrise, so ``saa mbili asubuhi`` is 08:00.
+    Nigerian ``next tomorrow`` is the day after tomorrow.
+
+    ``arche.time`` is experimental: the rules have not yet been scored on
+    held-out text.
+
+    Examples
+    --------
+    >>> from datetime import datetime
+    >>> from arche.time import extract_times
+    >>> anchor = datetime(2026, 11, 25, 9, 0)  # a Wednesday
+    >>> for m in extract_times("Pay by Friday 5pm, please.", anchor=anchor):
+    ...     print(m.text, m.type, m.value, m.mod)
+    by Friday 5pm datetime 2026-11-27T17:00 ON_OR_BEFORE
+
+    Without an anchor, a relative expression keeps its offset and no date:
+
+    >>> [(m.text, m.value, m.offset) for m in extract_times("See you tomorrow.")]
+    [('tomorrow', None, {'days': 1})]
+
+    An hour with nothing to say morning or evening keeps both readings:
+
+    >>> m = extract_times("Call me at 8.", anchor=anchor)[0]
+    >>> m.ambiguous, [start for start, _ in m.alternatives]
+    (True, ['2026-11-25T20:00', '2026-11-25T08:00'])
+
+    Swahili clock time:
+
+    >>> extract_times("Tutaonana saa mbili asubuhi kesho.", anchor=anchor)[0].value
+    '2026-11-26T08:00'
     """
     if isinstance(anchor, str):
         anchor = _dt.datetime.fromisoformat(anchor)
@@ -1964,7 +2122,16 @@ def extract_times(
         for m in _finish(c.text, _mentions(c.text, c), c):
             out.append(m if not at
                        else dataclasses.replace(m, span=(m.span[0] + at, m.span[1] + at)))
-    return out
+    found = TimeMentions(out)
+    if propose is not None:
+        from arche.llm.temporal import _propose_times
+
+        found.proposal, merged = _propose_times(
+            text, out, anchor,
+            config=None if callable(propose) else propose,
+            complete_fn=propose if callable(propose) else None)
+        found[:] = merged
+    return found
 
 
 _PART_CHARS = 20000

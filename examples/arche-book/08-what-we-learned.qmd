@@ -1,0 +1,42 @@
+# What we learned, and what arche does not do yet
+
+Tamu started with four messy files. With arche, and no model and no network:
+
+- the call notes were masked under the Nigerian and Kenyan statutes, with a report of what was
+  removed and why, and an id for the copy;
+- the delivery message was read into an origin and a destination, the landmark it hangs on and
+  the gate to look for, then checked against Tamu's own places, ending in one short question
+  rather than a guess;
+- the times in the messages were read against when each was written, including Swahili hours,
+  Nigerian *next tomorrow*, deadlines and ambiguous clocks;
+- the supplier list was matched to the register, with three pairs held for a person, one
+  company found twice, and one company correctly left alone; the clinic list collapsed without
+  merging two clinics that share a building;
+- every decision was kept, explained and made again.
+
+The same threads ran through every chapter. arche says when it does not know (`unknown`,
+`review`, `ambiguous`, a question, a refusal) rather than pick. Every answer names its evidence:
+a cue word, a statute section, the fields that agreed. And every model is a proposer whose
+output the rules check: the time model cannot write a date, and the encoder cannot make a match.
+
+## What it does not do yet
+
+- **Time and place roles are experimental.** Both are rules built on development text. Neither
+  has been scored on held-out text yet; the scored runs, rules alone against rules with a model,
+  are planned.
+- **Place roles miss some cues.** Nigerian *go* for *to* left a destination `unknown` in this
+  book; a misspelt street cut a destination short.
+- **The encoder proposes, it does not decide.** On renamed companies it finds more of the right
+  candidates, and the comparators still refuse most of them, because a changed name is not a
+  similar name. Deciding those needs evidence beyond the name: the registered address, the name
+  history, ownership.
+- **`missing` and `would_resolve` are generic.** They list person fields for companies.
+- **The pack is your choice, and it matters.** The general `organisation` pack merged two
+  clinics in one building; `health_facility` held them for review.
+
+## Where to go next
+
+- The documentation: <https://unpatterned-labs.github.io/arche/>
+- How each step of a match is measured against a baseline:
+  <https://unpatterned-labs.github.io/arche/how-it-works/improving-a-match/>
+- For agents and language models: <https://unpatterned-labs.github.io/arche/llms.txt>
