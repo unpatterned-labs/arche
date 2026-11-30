@@ -426,6 +426,15 @@ _RE_WEEKDAY = re.compile(
     r"(?![\w])",
     re.IGNORECASE,
 )
+# "Monday to Friday", "Mon-Fri", "Tue - Thu": one span of days.
+_RE_WD_RANGE = re.compile(
+    _B
+    + _WD.replace("?P<wd>", "?P<wd1>")
+    + r"\s*(?:-|–|—|to|till|until|through|thru)\s*"
+    + _WD.replace("?P<wd>", "?P<wd2>")
+    + r"(?![\w-])",
+    re.IGNORECASE,
+)
 _RE_WEEK_ON = re.compile(_B + r"a\s+week\s+(?:on\s+|from\s+)?" + _WD + r"(?![\w])", re.IGNORECASE)
 _RE_SW_WEEKDAY = re.compile(
     _B + r"(?P<wd>" + "|".join(_SW_WEEKDAYS) + r")(?:\s+(?P<q>ijayo|iliyopita|hii))?(?![\w])",
@@ -625,7 +634,7 @@ _HOURS_BEFORE = re.compile(
     r"(?i)(?:\b(?:"
     + "|".join(sorted(_WD_FORMS, key=len, reverse=True))
     + r")\.?|\b(?:open|opens|hours|from|"
-    r"between|time|times|working|daily|weekdays|today|tomorrow|tonight|morning|evening)\b)[\s,:]*$"
+    r"between|time|times|working|daily|nightly|weekdays?|weekends?|today|tomorrow|tonight|morning|evening)\b)[\s,:]*$"
 )
 
 
@@ -814,6 +823,28 @@ def _atom_weekday(
     if len(readings) > 1:
         a.alts = [(_midnight(r), _midnight(r) + DAY) for r in readings]
         a.conf = 0.6
+    return a
+
+
+def _atom_wd_range(m: re.Match, c: _Ctx) -> _Atom | None:
+    """"Monday to Friday": from the coming first day (the last one, in a past clause) forward."""
+    w1 = _WD_FORMS[m["wd1"].casefold().rstrip(".")]
+    w2 = _WD_FORMS[m["wd2"].casefold().rstrip(".")]
+    if w1 == w2:
+        return None
+    a = _Atom(m.start(), m.end(), "day", cue="range", conf=0.8)
+    a.is_range = True  # type: ignore[attr-defined]
+    if not c.today:
+        a.value = f"XXXX-WXX-{w1 + 1}/XXXX-WXX-{w2 + 1}"
+        return a
+    t = c.today
+    if _past_tense(c.text, m.start()):
+        first = t - _D(days=((t.weekday() - w1) % 7) or 7)
+    else:
+        first = _next_weekday(t, w1, include_today=True)
+    last = first + _D(days=(w2 - w1) % 7)
+    a.lo, a.hi = _midnight(first), _midnight(last) + DAY
+    a.value = f"{_day_value(a.lo)}/{_day_value(_midnight(last))}"
     return a
 
 
@@ -1507,7 +1538,7 @@ def _atom_extra_set(m: re.Match, c: _Ctx) -> _Atom:
 # ── joining ──────────────────────────────────────────────────────────────────
 
 _JOIN_DT = re.compile(
-    r"(?i)^\s*(?:,\s*)?(?:at|by|around|about|from|on|@|-|,|before|after|in\s+the|this|from\s+about)?\s*(?:,\s*)?$"
+    r"(?i)^\s*(?:,\s*)?(?:at|by|around|about|from|on|@|-|,|before|after|in\s+the|this|from\s+about|between)?\s*(?:,\s*)?$"
 )
 _JOIN_RANGE = re.compile(r"(?i)^\s*(?:to|till|til|until|-|–|—|through|thru|and)\s*$")
 
@@ -1590,6 +1621,7 @@ def _mentions(text: str, c: _Ctx) -> list[_Atom]:
     take(_RE_DURATION, lambda m: _atom_duration(m, c))
     take(_RE_DURATION_BARE, lambda m: _atom_duration_bare(m, c))
     take(_RE_DAY_RANGE, lambda m: _atom_day_range(m, c))
+    take(_RE_WD_RANGE, lambda m: _atom_wd_range(m, c))
     take(_RE_HOLIDAY, lambda m: _atom_holiday(m, c))
     take(_RE_SW_DURATION, lambda m: _atom_sw_duration(m, c))
     take(_RE_SW_SET, lambda m: _atom_extra_set(m, c))
@@ -1673,6 +1705,102 @@ def _sw_weekday(m: re.Match, c: _Ctx) -> _Atom:
     return a
 
 
+_PART_CODE = {(6, 12): "TMO", (12, 17): "TAF", (17, 21): "TEV", (21, 30): "TNI"}
+
+
+def _set_base(value: str | None) -> str | None:
+    """The TIMEX3 stem a repeat's time of day is written on, or None if it takes none."""
+    if value and value.startswith("XXXX-WXX-"):
+        return value  # every Saturday, every weekday
+    if value in ("P1D", "TMO", "TAF", "TEV", "TNI"):
+        return "XXXX-XX-XX"  # every day, daily, every morning
+    return None
+
+
+def _timed_set(s: _Atom, a: _Atom | None, b: _Atom | None, part: _Atom | None) -> _Atom:
+    """A repeat with its time of day: "every Saturday morning" is ``XXXX-WXX-6TMO``.
+
+    A clock time with no word for morning or evening reads as the afternoon from
+    1 to 6 and the morning from 7 to 12, as on a day other than the anchor's, at
+    a lower confidence: a repeat has no date to show both readings on.
+    """
+    base = _set_base(s.value) or ""
+    span = part.part if part is not None else next(
+        (k for k, v in _PART_CODE.items() if v == s.value), None
+    )
+    for x in (a, b):
+        if x is not None:
+            _resolve_part(x, span)
+    if a is not None and b is not None:
+        _settle_pair(a, b)
+    for x in (a, b):
+        if x is not None and x.open_ampm and x.hour is not None:
+            x.hour += 12 if 1 <= x.hour <= 6 else 0
+            x.open_ampm = False
+            s.conf = min(s.conf, 0.6)
+    if a is not None and b is not None:
+        s.value = f"{base}T{a.hour:02d}:{a.minute:02d}/{base}T{b.hour:02d}:{b.minute:02d}"
+    elif a is not None:
+        s.value = f"{base}T{a.hour:02d}:{a.minute:02d}"
+    elif span is not None:
+        s.value = base + _PART_CODE.get(span, "")
+    return s
+
+
+def _settle_pair(a: _Atom, b: _Atom) -> None:
+    """The half of the day for two clock times in a range, from each other."""
+    if a.hour is None or b.hour is None:
+        return
+    if a.open_ampm and not b.open_ampm:
+        if a.hour < 12 and a.hour + 12 <= b.hour:
+            a.hour += 12  # "between 2 and 4pm"
+        a.open_ampm = False
+    elif b.open_ampm and not a.open_ampm:
+        if b.hour < 12 and b.hour <= a.hour < b.hour + 12:
+            b.hour += 12  # "2pm-4"
+        b.open_ampm = False
+    elif a.open_ampm and b.open_ampm and b.hour < a.hour:
+        b.hour += 12  # "8-5": a working day
+        a.open_ampm = b.open_ampm = False
+
+
+def _day_hours(day: _Atom, a: _Atom, b: _Atom, part: tuple[int, int] | None) -> _Atom:
+    """A day, or a span of days, with its hours: "Friday 8-5", "Mon-Fri 8am-5pm".
+
+    One range: ``start`` is the first day at the opening time, ``end`` the last
+    day at the closing time. Over several days the hours hold on each of them.
+    """
+    _resolve_part(a, part)
+    _resolve_part(b, part)
+    _settle_pair(a, b)
+    a.kind_out = "range"
+    a.is_range = True  # type: ignore[attr-defined]
+    a.alts = []
+    if day.lo is None or day.hi is None:
+        first, _, last = (day.value or "").partition("/")
+        last = last or first
+        a.value = f"{first}T{a.hour:02d}:{a.minute:02d}/{last}T{b.hour:02d}:{b.minute:02d}"
+        a.lo = a.hi = None
+        return a
+    first_day, last_day = day.lo, day.hi - DAY
+
+    def bounds(h1: int, h2: int) -> tuple[_dt.datetime, _dt.datetime]:
+        lo = first_day + _D(hours=h1, minutes=a.minute)
+        hi = last_day + _D(hours=h2, minutes=b.minute)
+        return lo, (hi + DAY if hi <= lo else hi)
+
+    a.lo, a.hi = bounds(a.hour, b.hour)
+    if a.open_ampm and b.open_ampm and b.hour < 12:
+        # "Friday 9-11": morning or evening, both kept
+        readings = [(a.lo, a.hi), bounds(a.hour + 12, b.hour + 12)]
+        if 1 <= a.hour <= 6:
+            readings.reverse()
+        a.alts = readings
+        a.lo, a.hi = readings[0]
+    a.value = f"{a.lo:%Y-%m-%dT%H:%M}/{a.hi:%Y-%m-%dT%H:%M}"
+    return a
+
+
 # Words whose full stop is their own, not the sentence's: "Fri.", "Dec.", "hrs.", "p.m.".
 _ABBREV = (
     {w for w in _WD_FORMS if w not in _WEEKDAYS}
@@ -1705,7 +1833,35 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
                 and kinds & {"day", "clock", "part"}
                 and not (kinds & {"clock"} and a.kind == "clock")
             ) or (a.kind == "day" and kinds <= {"clock", "part"})
-            if getattr(a, "pair", False) or getattr(prev[-1], "pair", False):
+            clocks = [x for x in prev if x.kind == "clock"]
+            if _drop_stop(text, prev[-1].start, prev[-1].end) != prev[-1].end:
+                merged.append([a])  # "Every Saturday. Morning is busy.": a sentence ended
+                continue
+            if (
+                prev[0].kind == "set"
+                and _set_base(prev[0].value) is not None
+                and a.kind not in kinds
+                and a.kind in ("clock", "part")
+                and _JOIN_DT.match(gap)
+                and len(gap) <= 12
+            ):
+                prev.append(a)  # "every Saturday morning", "daily at 6pm"
+                continue
+            if (
+                a.kind == "clock"
+                and kinds & {"day", "set"}
+                and len(clocks) == 1
+                and prev[-1] is clocks[0]
+                and _JOIN_RANGE.match(gap)
+                and (
+                    gap.strip().casefold() != "and"
+                    or re.search(r"(?i)\bbetween\s*$", text[: clocks[0].start])
+                )
+            ):
+                prev.append(a)  # "Friday 8-5", "Mon to Sat, 9am-6pm": the hours of those days
+                continue
+            pair = getattr(a, "pair", False)
+            if pair and kinds not in ({"day"}, {"set"}) or getattr(prev[-1], "pair", False):
                 fits = False
             if fits and _JOIN_DT.match(gap) and len(gap) <= 12:
                 prev.append(a)
@@ -1775,7 +1931,12 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
             if day is not None and day.lo is not None
             else (c.today if c.today else None)
         )
-        if clock is not None:
+        clock2 = next((x for x in group if x.kind == "clock" and x is not clock), None)
+        if lead.kind == "set" and len(group) > 1:
+            result = _timed_set(lead, clock, clock2, part)
+        elif clock is not None and clock2 is not None and day is not None:
+            result = _day_hours(day, clock, clock2, part.part if part else None)
+        elif clock is not None:
             _resolve_part(clock, part.part if part else None)
             _place_time(clock, on_date, c)
             result = clock
@@ -1803,7 +1964,7 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
         result.start, result.end = group[0].start, group[-1].end
         result.cue = " ".join(x.cue for x in group if x.cue) or result.cue
         result.mod = next((x.mod for x in group if x.mod), None)
-        for gap in gaps:
+        for gap in gaps if clock2 is None else ():  # "from 8am to 5pm" is the range, not a limit
             inner = re.search(r"(?i)\b(by|before|after|around|about|until|till|from)\s*$", gap)
             if inner and result.mod is None:
                 result.mod = _MOD.get(inner[1].casefold())
@@ -1822,6 +1983,8 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
         )
         if any(getattr(x, "is_range", False) for x in group):
             result.kind_out = "range"
+        if lead.kind == "set":
+            result.kind_out = "set"
         if result.lo is not None and result.kind_out == "date":
             last_day = result.lo
         elif result.lo is not None:
@@ -1942,13 +2105,6 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
                 a.conf = max(a.conf, 0.7)
         if a.kind == "clock" and a.cue in ("between", "from") and a.kind_out != "range":
             mod = None
-        alts = tuple(
-            (
-                _iso(lo, "minute" if a.kind_out in ("time", "datetime") else "day"),
-                _iso(hi, "minute" if a.kind_out in ("time", "datetime") else "day"),
-            )
-            for lo, hi in a.alts
-        )
         grain = (
             "minute"
             if a.kind_out in ("time", "datetime")
@@ -1957,6 +2113,7 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
         )
         if a.grain == "minute" and a.kind_out == "date":
             grain = "minute"
+        alts = tuple((_iso(lo, grain), _iso(hi, grain)) for lo, hi in a.alts)
         stop = _drop_stop(text, a.start, a.end)
         final.append(
             TimeMention(

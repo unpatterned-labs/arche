@@ -68,7 +68,8 @@ def test_or_from_the_one_after_it():
 
 
 @pytest.mark.parametrize("text,start,end", [
-    ("Monday to Friday 8-5", "2026-11-30", "2026-12-05"),
+    ("Monday to Friday", "2026-11-30", "2026-12-05"),
+    ("Monday to Friday 8-5", "2026-11-30T08:00", "2026-12-04T17:00"),
     ("between 2 and 4pm", "2026-11-25T14:00", "2026-11-25T16:00"),
     ("from the 3rd to the 10th", "2026-12-03", "2026-12-11"),
 ])
@@ -78,8 +79,40 @@ def test_ranges(text, start, end):
 
 
 def test_working_hours_run_into_the_afternoon():
-    hours = extract_times("Monday to Friday 8-5", anchor=A)[1]
+    hours = one("Open 8-5")
     assert (hours.start, hours.end) == ("2026-11-25T08:00", "2026-11-25T17:00")
+
+
+@pytest.mark.parametrize("text,span,value", [
+    ("Open Mon-Fri 8am-5pm.", "Mon-Fri 8am-5pm", "2026-11-30T08:00/2026-12-04T17:00"),
+    ("Open Monday to Friday 8-5.", "Monday to Friday 8-5", "2026-11-30T08:00/2026-12-04T17:00"),
+    ("Open Mon to Sat, 9am-6pm.", "Mon to Sat, 9am-6pm", "2026-11-30T09:00/2026-12-05T18:00"),
+    ("Open Tue-Thu", "Tue-Thu", "2026-12-01/2026-12-03"),
+    ("Open Sat-Mon", "Sat-Mon", "2026-11-28/2026-11-30"),
+    ("We were open Mon-Fri", "Mon-Fri", "2026-11-23/2026-11-27"),
+    # one day with its hours: the hours fall on that day, not the anchor's
+    ("Friday 8-5.", "Friday 8-5", "2026-11-27T08:00/2026-11-27T17:00"),
+    ("On Friday from 8am to 5pm.", "On Friday from 8am to 5pm",
+     "2026-11-27T08:00/2026-11-27T17:00"),
+    ("On Friday between 2 and 4pm.", "On Friday between 2 and 4pm",
+     "2026-11-27T14:00/2026-11-27T16:00"),
+    ("Friday 10pm-2am.", "Friday 10pm-2am", "2026-11-27T22:00/2026-11-28T02:00"),
+])
+def test_days_with_their_hours_are_one_range(text, span, value):
+    m = one(text)
+    assert (m.text, m.type, m.value, m.mod) == (span.rstrip("."), "range", value, None)
+
+
+def test_day_hours_with_no_half_of_the_day_keep_both_readings():
+    m = one("Friday 9-11")
+    assert m.ambiguous
+    assert m.alternatives == (("2026-11-27T09:00", "2026-11-27T11:00"),
+                              ("2026-11-27T21:00", "2026-11-27T23:00"))
+
+
+def test_day_hours_without_an_anchor_name_the_days_and_the_hours():
+    m = extract_times("Mon-Fri 8-5")[0]
+    assert (m.value, m.start) == ("XXXX-WXX-1T08:00/XXXX-WXX-5T17:00", None)
 
 
 @pytest.mark.parametrize("text", ["we leave at 6", "pay on 3/12", "next Friday", "half past two"])
@@ -262,3 +295,38 @@ def test_a_dot_before_a_digit_is_still_not_a_short_date():
     from datetime import datetime
 
     assert extract_times("Mix 3/12.5 ml of it.", anchor=datetime(2026, 11, 25)) == []
+
+
+@pytest.mark.parametrize("text,span,value", [
+    ("Open every Saturday morning.", "every Saturday morning", "XXXX-WXX-6TMO"),
+    ("Every Friday evening.", "Every Friday evening", "XXXX-WXX-5TEV"),
+    ("Every Monday at 9am we meet.", "Every Monday at 9am", "XXXX-WXX-1T09:00"),
+    ("Every day at 8pm.", "Every day at 8pm", "XXXX-XX-XXT20:00"),
+    ("Daily at 6pm.", "Daily at 6pm", "XXXX-XX-XXT18:00"),
+    ("Every morning at 7.", "Every morning at 7", "XXXX-XX-XXT07:00"),
+    ("Every night at 10.", "Every night at 10", "XXXX-XX-XXT22:00"),
+    ("Every Saturday night at 11", "Every Saturday night at 11", "XXXX-WXX-6T23:00"),
+    ("Kila siku asubuhi.", "Kila siku asubuhi", "XXXX-XX-XXTMO"),
+    ("Every weekday 8-5.", "Every weekday 8-5", "XXXX-WXX-WDT08:00/XXXX-WXX-WDT17:00"),
+    ("Every Saturday from 9am to 1pm.", "Every Saturday from 9am to 1pm",
+     "XXXX-WXX-6T09:00/XXXX-WXX-6T13:00"),
+])
+def test_a_repeat_keeps_its_time_of_day(text, span, value):
+    m = one(text)
+    assert (m.text, m.type, m.value, m.start) == (span, "set", value, None)
+
+
+def test_a_repeat_hour_with_no_half_of_the_day_reads_as_on_another_day():
+    m = one("Every Monday at 3")
+    assert m.value == "XXXX-WXX-1T15:00" and m.confidence <= 0.6
+
+
+def test_a_deadline_on_a_repeat_keeps_its_mark():
+    assert one("every day by 5pm").mod == "ON_OR_BEFORE"
+
+
+def test_a_time_of_day_in_the_next_sentence_is_not_joined():
+    got = extract_times("Every Saturday. Morning is busy.", anchor=A)
+    assert [(m.text, m.type) for m in got] == [("Every Saturday", "set"), ("Morning", "time")]
+    got = extract_times("On Friday. 8pm is late.", anchor=A)
+    assert [m.text for m in got] == ["On Friday", "8pm"]

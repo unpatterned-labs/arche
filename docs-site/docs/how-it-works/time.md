@@ -94,12 +94,15 @@ for m in extract_times("Open Monday to Friday 8-5, and every Saturday.", anchor=
 
 ```text
 5 business days from today | 2026-12-03
-Monday to Friday | range 2026-11-30/2026-12-04
-8-5 | range 2026-11-25T08:00/2026-11-25T17:00
+Monday to Friday 8-5 | range 2026-11-30T08:00/2026-12-04T17:00
 every Saturday | set XXXX-WXX-6
 ```
 
 With Friday 27 November a holiday, the fifth business day after Wednesday 25 November is Thursday 3 December.
+
+Days with their hours ("Monday to Friday 8-5", "Mon-Fri 8am-5pm", "Friday from 8am to 5pm") are one range: `start` is the first day at the opening time and `end` the last day at the closing time. Over several days the hours hold on each day, so read the days from the dates and the hours from the times; the mention does not mean the shop stays open overnight.
+
+A repeat keeps its time of day in its value, TIMEX3 style: "every Saturday morning" is `XXXX-WXX-6TMO`, "daily at 6pm" `XXXX-XX-XXT18:00`, "every weekday 8-5" `XXXX-WXX-WDT08:00/XXXX-WXX-WDT17:00`. A repeat has no date, so an hour with no word for morning or evening cannot show both readings: it reads as the afternoon from 1 to 6 and the morning from 7 to 12, at confidence 0.6.
 
 ## Adding a language model
 
@@ -145,7 +148,7 @@ Found while building the current rules, and left for the next version or for the
 
 - implicit deadlines ("it must end two days before the hearing");
 - "the following Monday" counted from a date in the text, not the anchor;
-- a weekday joined to a clock range ("Monday to Friday 8-5" is two mentions), and a repeat joined to a part of day ("every Saturday morning");
+- hours given before the days ("8-5, Monday to Friday"), and a list of days ("every Tuesday and Thursday at 3pm");
 - a range whose end is before its start, seasons, "mid-November", "week commencing".
 
 ## Reference
