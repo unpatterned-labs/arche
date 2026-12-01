@@ -47,13 +47,13 @@ in the pack, so the place is kept and its role left open. In `m5`, *used to coll
 pick-up that no longer happens: arche does not call 7 Marina Road an origin. Abstaining is the
 safe failure. A wrong role sends a courier to the wrong door.
 
-`to_dict(reveal=False)` is the form to send off the machine, to a log or an agent: offsets, the
-cue's position, and the *names* of the address parts found, with no address text. Note that
-`to_dict()` on its own includes the text; pass `reveal=False` when the output leaves your hands.
+`to_dict()` is the form to send off the machine, to a log or an agent: offsets, the cue's
+position, and the *names* of the address parts found, with no address text. `reveal=True` adds the
+text and the values; keep that form on the machine that holds the message.
 
 ```{python}
 first = arche.extract_places(text)[0]
-print(json.dumps(first.to_dict(reveal=False), indent=1))
+print(json.dumps(first.to_dict(), indent=1))
 ```
 
 ## The landmark and the gate

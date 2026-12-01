@@ -264,9 +264,10 @@ class DocumentAddressMention:
     def components(self) -> AddressComponents | None:
         return self.address.components if self.address else None
 
-    def to_dict(self, *, reveal: bool = True) -> dict[str, Any]:
-        """JSON-ready dict. ``reveal=False`` carries offsets, the canonical cue
-        phrase and component *names*, never the address text or values."""
+    def to_dict(self, *, reveal: bool = False) -> dict[str, Any]:
+        """JSON-ready dict, value-free unless ``reveal=True``: offsets, the
+        canonical cue phrase and component *names*, never the address text or
+        values. ``reveal=True`` adds them."""
         base: dict[str, Any] = {
             "role": self.role, "start": self.span[0], "end": self.span[1],
             "cue": self.cue_phrase,

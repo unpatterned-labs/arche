@@ -102,7 +102,7 @@ With Friday 27 November a holiday, the fifth business day after Wednesday 25 Nov
 
 Days with their hours ("Monday to Friday 8-5", "Mon-Fri 8am-5pm", "Friday from 8am to 5pm") are one range: `start` is the first day at the opening time and `end` the last day at the closing time. Over several days the hours hold on each day, so read the days from the dates and the hours from the times; the mention does not mean the shop stays open overnight.
 
-A repeat keeps its time of day in its value, TIMEX3 style: "every Saturday morning" is `XXXX-WXX-6TMO`, "daily at 6pm" `XXXX-XX-XXT18:00`, "every weekday 8-5" `XXXX-WXX-WDT08:00/XXXX-WXX-WDT17:00`. A repeat has no date, so an hour with no word for morning or evening cannot show both readings: it reads as the afternoon from 1 to 6 and the morning from 7 to 12, at confidence 0.6.
+A repeat keeps its time of day in its value, TIMEX3 style: "every Saturday morning" is `XXXX-WXX-6TMO`, "daily at 6pm" `XXXX-XX-XXT18:00`, "every weekday 8-5" `XXXX-WXX-WDT08:00/XXXX-WXX-WDT17:00`. A repeat has no date, so an hour with no word for morning or evening cannot show both readings: it reads as the afternoon from 1 to 6 and the morning from 7 to 12, at confidence 0.6. Days listed after a repeat repeat too, and a time after the last one holds for each: "every Tuesday and Thursday at 3pm" is two mentions, `XXXX-WXX-2T15:00` and `XXXX-WXX-4T15:00`, each with its own span.
 
 ## Adding a language model
 
@@ -148,7 +148,7 @@ Found while building the current rules, and left for the next version or for the
 
 - implicit deadlines ("it must end two days before the hearing");
 - "the following Monday" counted from a date in the text, not the anchor;
-- hours given before the days ("8-5, Monday to Friday"), and a list of days ("every Tuesday and Thursday at 3pm");
+- hours given before the days ("8-5, Monday to Friday");
 - a range whose end is before its start, seasons, "mid-November", "week commencing".
 
 ## Reference

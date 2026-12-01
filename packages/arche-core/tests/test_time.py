@@ -330,3 +330,33 @@ def test_a_time_of_day_in_the_next_sentence_is_not_joined():
     assert [(m.text, m.type) for m in got] == [("Every Saturday", "set"), ("Morning", "time")]
     got = extract_times("On Friday. 8pm is late.", anchor=A)
     assert [m.text for m in got] == ["On Friday", "8pm"]
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Every Tuesday and Thursday at 3pm.",
+     [("Every Tuesday", "XXXX-WXX-2T15:00"), ("Thursday at 3pm", "XXXX-WXX-4T15:00")]),
+    ("Every Tuesday and Thursday.", [("Every Tuesday", "XXXX-WXX-2"), ("Thursday", "XXXX-WXX-4")]),
+    ("Every Monday, Wednesday and Friday morning.",
+     [("Every Monday", "XXXX-WXX-1TMO"), ("Wednesday", "XXXX-WXX-3TMO"),
+      ("Friday morning", "XXXX-WXX-5TMO")]),
+    ("On Tuesdays and Thursdays at 3pm.",
+     [("On Tuesdays", "XXXX-WXX-2T15:00"), ("Thursdays at 3pm", "XXXX-WXX-4T15:00")]),
+    ("Every Tue & Thu 9-11am.",
+     [("Every Tue", "XXXX-WXX-2T09:00/XXXX-WXX-2T11:00"),
+      ("Thu 9-11am", "XXXX-WXX-4T09:00/XXXX-WXX-4T11:00")]),
+    ("Every Monday at 9 and Thursday at 3pm.",
+     [("Every Monday at 9", "XXXX-WXX-1T09:00"), ("Thursday at 3pm", "XXXX-WXX-4T15:00")]),
+])
+def test_days_listed_after_a_repeat_repeat_and_share_its_time(text, expected):
+    got = extract_times(text, anchor=A)
+    assert [(m.text, m.value) for m in got] == expected
+    assert all(m.type == "set" and text[m.span[0]:m.span[1]] == m.text for m in got)
+
+
+def test_a_list_does_not_run_past_a_sentence_or_a_dated_day():
+    assert [m.type for m in extract_times("Every Monday. Thursday is off.", anchor=A)] == [
+        "set", "date"]
+    got = extract_times("Every Tuesday and on Thursday we rest.", anchor=A)
+    assert [(m.text, m.type) for m in got] == [("Every Tuesday", "set"), ("on Thursday", "date")]
+    assert [m.mod for m in extract_times("Every Tuesday and Thursday by 5pm.", anchor=A)] == [
+        "ON_OR_BEFORE", "ON_OR_BEFORE"]

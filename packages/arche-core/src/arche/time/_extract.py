@@ -1682,7 +1682,70 @@ def _mentions(text: str, c: _Ctx) -> list[_Atom]:
             out[-1] = a
             continue
         out.append(a)
+    return _weekday_lists(text, out)
+
+
+_LIST_GAP = re.compile(r"(?i)^\s*(?:,\s*)?(?:(?:and|&|or)\s+|&)?\s*$")
+
+
+def _is_list_gap(text: str, prev: _Atom, nxt: _Atom) -> bool:
+    gap = text[prev.end : nxt.start]
+    return (
+        bool(gap.strip())
+        and bool(_LIST_GAP.match(gap))
+        and _drop_stop(text, prev.start, prev.end) == prev.end
+    )
+
+
+def _weekday_lists(text: str, atoms: list[_Atom]) -> list[_Atom]:
+    """"Every Tuesday and Thursday": the days listed after a repeated weekday repeat too."""
+    out: list[_Atom] = []
+    for a in atoms:
+        prev = out[-1] if out else None
+        k = len(out) - 1
+        while k > 0 and out[k].kind in ("clock", "part") and _JOIN_DT.match(
+            text[out[k - 1].end : out[k].start]
+        ):
+            k -= 1  # "every Monday at 9 and Thursday": the repeat before its time
+        head = out[k] if out else None
+        if (
+            prev is not None
+            and head is not None
+            and head.kind == "set"
+            and (head.value or "").startswith("XXXX-WXX-")
+            and getattr(a, "is_weekday", False)
+            and _is_list_gap(text, prev, a)
+        ):
+            wd = _WD_FORMS[text[a.start : a.end].casefold().rstrip(".")]
+            a = _Atom(a.start, a.end, "set", value=f"XXXX-WXX-{wd + 1}",
+                      cue=text[a.start : a.end].casefold(), conf=min(prev.conf, 0.8),
+                      lang=a.lang)
+        out.append(a)
     return out
+
+
+def _share_times(text: str, merged: list[list[_Atom]]) -> None:
+    """"Every Tuesday and Thursday at 3pm": the time after the last day holds for each."""
+    k = len(merged) - 1
+    while k > 0:
+        last = merged[k]
+        times = [x for x in last[1:] if x.kind in ("clock", "part")]
+        j = k
+        while (
+            times
+            and j > 0
+            and last[0].kind == "set"
+            and len(merged[j - 1]) == 1
+            and merged[j - 1][0].kind == "set"
+            and (merged[j - 1][0].value or "").startswith("XXXX-WXX-")
+            and _is_list_gap(text, merged[j - 1][0], merged[j][0])
+        ):
+            j -= 1
+            for x in times:
+                shared = dataclasses.replace(x)
+                shared.shared = True  # type: ignore[attr-defined]
+                merged[j].append(shared)
+        k = j - 1 if j < k else k - 1
 
 
 def _week_on(m: re.Match, c: _Ctx) -> _Atom:
@@ -1867,6 +1930,7 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
                 prev.append(a)
                 continue
         merged.append([a])
+    _share_times(text, merged)
     out: list[_Atom] = []
     last_day: _dt.datetime | None = None
     following: dict[int, _dt.datetime] = {}
@@ -1961,7 +2025,8 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
         else:
             result = group[0]
         gaps = [text[x.end : y.start] for x, y in zip(group, group[1:], strict=False)]
-        result.start, result.end = group[0].start, group[-1].end
+        own = [x for x in group if not getattr(x, "shared", False)]
+        result.start, result.end = own[0].start, own[-1].end
         result.cue = " ".join(x.cue for x in group if x.cue) or result.cue
         result.mod = next((x.mod for x in group if x.mod), None)
         for gap in gaps if clock2 is None else ():  # "from 8am to 5pm" is the range, not a limit
