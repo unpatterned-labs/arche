@@ -55,11 +55,42 @@ theme:
 exclude_docs: |
   concepts/
 
+# Drops Sphinx roles (:func:`x`) from the generated API reference.
+hooks:
+  - hooks.py
+
 extra_css:
   - stylesheets/extra.css
 
 plugins:
   - search
+  # The API reference is generated from the docstrings (NumPy format), read
+  # from the source without importing it, so the docs build needs no model
+  # libraries. A name is documented once, in its docstring.
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [../packages/arche-core/src]
+          options:
+            extensions:
+              - griffe_lazy_exports.py:LazyExports
+            docstring_style: numpy
+            docstring_section_style: table
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: true
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            merge_init_into_class: true
+            members_order: source
+            group_by_category: false
+            filters: ["!^_"]
+            show_if_no_docstring: false
+            heading_level: 2
   # Pages move as the tree is reorganised; a URL that was published keeps
   # answering. Old path -> new path, both relative to docs/.
   - redirects:
@@ -150,10 +181,21 @@ nav:
     - "Backends: arche, Splink, auto": how-it-works/backends.md
     - Jurisdictions and statutes: how-it-works/jurisdictions.md
     - Places and roles: how-it-works/places.md
+    - Time in text: how-it-works/time.md
     - Attested answers: how-it-works/attestation.md
   - Reference:
     - reference/index.md
     - Python API: reference/python-api.md
+    - API reference:
+      - reference/api/index.md
+      - arche: reference/api/arche.md
+      - arche.time: reference/api/time.md
+      - arche.addr: reference/api/addr.md
+      - arche.retrieval: reference/api/retrieval.md
+      - arche.resolve: reference/api/resolve.md
+      - arche.llm: reference/api/llm.md
+      - arche.sign: reference/api/sign.md
+      - arche.attest: reference/api/attest.md
     - Command line: reference/cli.md
     - HTTP API: reference/http-api.md
     - MCP tools: reference/mcp-tools.md

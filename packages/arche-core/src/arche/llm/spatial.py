@@ -41,6 +41,7 @@ from arche.addr.roles import (
     _gazetteer_index,
     load_role_pack,
 )
+from arche.llm.providers import _unwrap_list
 
 _FENCE = re.compile(r"^```[a-zA-Z]*\n|\n```$")
 
@@ -230,8 +231,7 @@ def _propose_places(
         proposals = json.loads(cleaned)
     except json.JSONDecodeError as exc:
         raise ValueError(f"model did not return valid JSON: {exc}") from exc
-    if isinstance(proposals, dict):
-        proposals = [proposals]
+    proposals = _unwrap_list(proposals)
     if not isinstance(proposals, list):
         raise ValueError(
             f"model returned {type(proposals).__name__}, expected a JSON array"

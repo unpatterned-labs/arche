@@ -1,0 +1,80 @@
+# Keep, explain and replay the decisions
+
+A match someone acted on should be findable later: what was decided, on what evidence, and
+whether the same engine still decides the same way. Pass `store=` a ledger and every decision is
+recorded with the inputs it was made from.
+
+```{python}
+import csv
+
+import arche
+
+def read_csv(name):
+    with open(f"data/{name}", newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+suppliers, register = read_csv("suppliers.csv"), read_csv("register.csv")
+
+ledger = arche.attach("duckdb:///:memory:")
+result = arche.reconcile(suppliers, register, entity="legal_entity", store=ledger)
+print(len(result["matches"]), "decisions recorded")
+```
+
+`duckdb:///:memory:` is scratch. `duckdb:///tamu.duckdb` keeps the decisions in a file. Nothing
+leaves the machine. The ledger holds the records as given, so treat the file as you would the
+data itself, and mask personal data before it goes in.
+
+## Why
+
+```{python}
+edge = result["matches"][0]
+print(edge["a_id"], edge["b_id"], edge["decision"], edge["decision_id"][:24])
+why = ledger.explain(edge["decision_id"])
+for key in ("supporting", "refuting", "missing"):
+    print(key, why[key])
+```
+
+`missing` lists identifying fields that were not there to compare. The list is not yet
+specific to the pack: for a company it still names person fields such as `dob`. Read it with the
+pack in mind; for a company, `registration_id` is the one that matters.
+
+## Again
+
+`replay` makes the decision again with the engine installed now and reports whether it came out
+the same. After an upgrade, `changed` names the pin that moved.
+
+```{python}
+again = ledger.replay(edge["decision_id"])
+print(again.reproduced, again.changed)
+```
+
+## What is still open
+
+`cases` lists the pairs held at review, each with the fields that would resolve it (the same
+generic list, so `national_id` comes first even for a company).
+
+```{python}
+for case in ledger.cases():
+    print(case.record_a.caller_id, case.record_b.caller_id, case.decision.identity, "| would resolve:",
+          case.would_resolve[:2])
+```
+
+## What the decisions built
+
+`entities` reads the linked decisions as entities. Adeyemi Pharma's two register entries and the
+supplier are one entity, held together through the supplier, which the ledger marks as
+`transitive`: the two register entries were never compared with each other.
+
+```{python}
+for ent in ledger.entities():
+    print(sorted(r.caller_id for r in ent.records), ent.held_together_by)
+```
+
+A transitive entity is a claim built from other claims. `weak_links` and `bridges` name the
+record and the decisions it rests on, so a reviewer knows which one to check first.
+
+```{python}
+adeyemi = next(e for e in ledger.entities() if len(e.records) == 3)
+print(len(adeyemi.weak_links), "weak link;", len(adeyemi.bridges), "bridging decisions")
+print(adeyemi.conflicts)
+```

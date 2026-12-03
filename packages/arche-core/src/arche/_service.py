@@ -393,7 +393,8 @@ def create_app(ledger: str | None = None, signing_key: str | None = None,
             raise _bad(exc) from None
         return _attested("places", request, req.model_dump(), {
             "count": len(mentions),
-            "mentions": [m.to_dict() if hasattr(m, "to_dict") else
+            # the caller sent the text, so the reply may show it back
+            "mentions": [m.to_dict(reveal=True) if hasattr(m, "to_dict") else
                          {k: getattr(m, k) for k in ("text", "start", "end", "role",
                                                      "confidence", "cue", "rule")
                           if hasattr(m, k)}

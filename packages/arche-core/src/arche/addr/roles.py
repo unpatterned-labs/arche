@@ -313,10 +313,13 @@ class PlaceMention:
     def components(self) -> AddressComponents | None:
         return self.address.components if self.address else None
 
-    def to_dict(self, *, reveal: bool = True) -> dict[str, Any]:
-        """JSON-ready dict. ``reveal=False`` (the MCP shape) carries offsets,
-        the canonical cue phrase, and component *names* — never the address
-        text or component values; the caller holds the source and can slice.
+    def to_dict(self, *, reveal: bool = False) -> dict[str, Any]:
+        """JSON-ready dict, value-free unless ``reveal=True``.
+
+        By default (the MCP shape) it carries offsets, the canonical cue
+        phrase, and component *names*, never the address text or component
+        values; the caller holds the source and can slice. ``reveal=True``
+        adds the place text, the cue as written and the component values.
         """
         base: dict[str, Any] = {
             "role": self.role,

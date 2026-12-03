@@ -1,0 +1,70 @@
+# The data
+
+Four files, all small enough to read in full. Small is deliberate: you can check every answer
+arche gives against the data by eye.
+
+```{python}
+import csv
+import json
+from pathlib import Path
+
+DATA = Path("data")
+
+def read_csv(name):
+    with open(DATA / name, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+suppliers = read_csv("suppliers.csv")
+register = read_csv("register.csv")
+clinics = read_csv("clinics.csv")
+messages = json.loads((DATA / "messages.json").read_text(encoding="utf-8"))
+notes = (DATA / "notes.txt").read_text(encoding="utf-8").splitlines()
+
+print(len(suppliers), "suppliers,", len(register), "register entries,", len(clinics), "clinics,",
+      len(messages), "messages,", len(notes), "notes")
+```
+
+## Suppliers and the register
+
+The buyers typed the supplier list. The register is how the companies filed themselves. Every
+record has an `id`: arche needs one per record, and it is how a decision names the two sides.
+
+```{python}
+for s in suppliers:
+    print(s["id"], "|", s["name"], "|", s["address"], "|", s["city"])
+```
+
+```{python}
+for r in register:
+    print(r["id"], "|", r["name"], "|", r["address"], "|", r["city"])
+```
+
+Some pairs are easy (`Brindle Medical Supplies Ltd` and `BRINDLE MEDICAL SUPPLIES LIMITED`). Some
+are not:
+
+- `Kettle Lane Dairy` and `KETTLE LANE CREAMERY LIMITED` share an address and two words, and differ
+  in the word that says what the business does;
+- `Pemba Cold Chain` sits at the same address as `MAKENI FREIGHT LIMITED`, a different company;
+- the register has two entries for Adeyemi Pharma, `LIMITED` and `LTD`, at one address.
+
+## Clinics
+
+```{python}
+for c in clinics:
+    print(c["id"], "|", c["name"], "|", c["address"])
+```
+
+`St Brigid` and `Saint Brigid` are one clinic. `Ikeja Children's Clinic` and `Ikeja Eye Clinic`
+share a building and are two.
+
+## Messages and notes
+
+```{python}
+for m in messages:
+    print(m["id"], m["language"], "|", m["text"])
+```
+
+Each message carries `sent`, the time it was written. The time chapter needs it: "tomorrow" means
+nothing without it.
+
+The notes have personal data in them, so the next chapter deals with them before anything else.
