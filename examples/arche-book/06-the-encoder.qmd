@@ -76,6 +76,23 @@ for e in result["matches"]:
     print(e["a_id"], e["b_id"], e["decision"], e["score"], e.get("candidate"))
 ```
 
+Run with the model at revision `bc760ae`, it prints:
+
+```text
+38 pairs added by the encoder
+s01 c101 match 1.0 None
+s04 c104 match 1.0 None
+s07 c107 match 1.0 None
+s07 c108 match 1.0 None
+s06 c106 review 0.8248 None
+s02 c102 review 0.7724 None
+s03 c103 review 0.6782 None
+```
+
+These are the same seven decisions `reconcile` makes without the encoder. The 38 extra pairs
+were compared and every one fell below review. On this data the encoder changes what is
+compared, not what is decided.
+
 The encoder adds each supplier's 10 nearest register names to what blocking found. The
 comparators and the gate still decide every pair. An edge only the encoder proposed carries
 `candidate` (the route and the cosine), and the cosine never enters the score.

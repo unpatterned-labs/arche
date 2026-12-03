@@ -225,3 +225,14 @@ class TestWithoutAnAnchor:
         )
         m = next(m for m in found if "eight" in m.text)
         assert m.start is None and m.value == "T20:00"
+
+
+def test_an_object_holding_the_list_is_read_as_the_list():
+    # JSON mode (OpenAI, LiteLLM, Ollama) makes models wrap the array in an object.
+    def model(messages):
+        return json.dumps({"times": [{"text": "eight in the evening", "clock": {"hour": 8},
+                                      "part_cue": "evening"}]})
+
+    got = extract_times("Call me at eight in the evening.", anchor=ANCHOR, propose=model)
+    assert got.proposal.violations == []
+    assert len(got.proposal.mentions) == 1

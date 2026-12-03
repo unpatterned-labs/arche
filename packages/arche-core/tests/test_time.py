@@ -360,3 +360,22 @@ def test_a_list_does_not_run_past_a_sentence_or_a_dated_day():
     assert [(m.text, m.type) for m in got] == [("Every Tuesday", "set"), ("on Thursday", "date")]
     assert [m.mod for m in extract_times("Every Tuesday and Thursday by 5pm.", anchor=A)] == [
         "ON_OR_BEFORE", "ON_OR_BEFORE"]
+
+
+@pytest.mark.parametrize("text,words,value,mod", [
+    ("pls deliver next tomorrow b4 5pm", "next tomorrow b4 5pm", "2026-11-27T17:00", "BEFORE"),
+    ("come tmrw b4 10am", "tmrw b4 10am", "2026-11-26T10:00", "BEFORE"),
+    ("deliver on Friday latest 4pm", "on Friday latest 4pm", "2026-11-27T16:00", "ON_OR_BEFORE"),
+    ("Friday no later than 4pm", "Friday no later than 4pm", "2026-11-27T16:00", "ON_OR_BEFORE"),
+    ("tomorrow until 6pm", "tomorrow until 6pm", "2026-11-26T18:00", "ON_OR_BEFORE"),
+    ("tomorrow, b4 noon", "tomorrow, b4 noon", "2026-11-26T12:00", "BEFORE"),
+    ("Monday b4 evening", "Monday b4 evening", "2026-11-30TEV", "BEFORE"),
+])
+def test_a_deadline_time_after_a_day_is_that_days_deadline(text, words, value, mod):
+    (m,) = extract_times(text, anchor=A)
+    assert (m.text, m.value, m.mod) == (words, value, mod)
+
+
+def test_a_deadline_word_does_not_join_a_time_to_a_later_day():
+    got = extract_times("open 9am until Friday", anchor=A)
+    assert [m.text for m in got] == ["9am", "Friday"]

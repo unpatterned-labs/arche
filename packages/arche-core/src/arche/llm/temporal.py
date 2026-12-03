@@ -40,6 +40,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from arche.llm.providers import _unwrap_list
 from arche.time._extract import (
     _DAY_WORDS,
     _DAY_WORDS_PLAIN,
@@ -662,8 +663,7 @@ def _propose_times(
         proposals = json.loads(cleaned)
     except json.JSONDecodeError as exc:
         raise ValueError(f"model did not return valid JSON: {exc}") from exc
-    if isinstance(proposals, dict):
-        proposals = [proposals]
+    proposals = _unwrap_list(proposals)
     if not isinstance(proposals, list):
         raise ValueError(f"model returned {type(proposals).__name__}, expected a JSON array")
 

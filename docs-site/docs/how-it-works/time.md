@@ -22,6 +22,8 @@ for m in extract_times(text, anchor=anchor):
 
 Each expression comes back as a `TimeMention`: its words and `span`, a `type`, a TIMEX3-style `value`, the interval it covers (`start` inclusive, `end` exclusive), and `mod` when it is a limit rather than a moment. "30 days after delivery" has no date because the text gives none for the delivery; it keeps `offset={"days": 30}` and `relative_to="event:delivery"`.
 
+A limit written between a day and its time belongs to that day: "next tomorrow b4 5pm" is one mention, the day after tomorrow at 17:00 with `BEFORE`, and so are "tomorrow until 6pm", "Friday latest 4pm" and "Friday no later than 4pm". A day written after the time stays apart ("open 9am until Friday").
+
 `arche.time` is **experimental**. Its first version was scored once on a sealed set of 200 texts: 86% of expressions found and 75% resolved exactly, against pass marks of 90%. The current rules were built on a separate development set and have not yet been scored on held-out text. See [How arche improves a match](improving-a-match.md).
 
 ## No anchor, no date
@@ -141,6 +143,25 @@ The rules read only "tonight". The first proposal completes it: the hour is writ
 - The anchor is never sent to the model. `found.proposal.pins()` records the model and the prompt digest, and says the proposal step is not reproducible: the verification step is.
 
 This hook has not been scored. It is the second arm of the next sealed time test, against the rules alone.
+
+### A local model with Ollama
+
+With [Ollama](https://ollama.com) the text never leaves the machine. Pull a model once (`ollama pull qwen2.5:7b-instruct`, about 4.7 GB, which fits an 8 GB GPU), then:
+
+<!-- docs-test: skip -->
+```python
+from arche.llm import LLMConfig
+
+local = LLMConfig(
+    provider="ollama",
+    model="qwen2.5:7b-instruct",
+    seed=7,        # with temperature 0 (the default), the same answer each run
+    timeout=120,   # the first call also loads the model
+)
+found = extract_times("pls deliver next tomorrow b4 5pm", anchor=anchor, propose=local)
+```
+
+arche finds Ollama at `base_url`, else at the address in `OLLAMA_HOST` (the variable Ollama itself reads), else at `http://localhost:11434`. Model options go in `extra={"options": {...}}` (for example `num_ctx`), and other request fields such as `keep_alive` go in `extra` directly. Under WSL, a Windows Ollama listens only on Windows' own localhost: set `OLLAMA_HOST=0.0.0.0:11434` for the Windows user and restart Ollama, then point `base_url` at the Windows host.
 
 ## What it does not read yet
 

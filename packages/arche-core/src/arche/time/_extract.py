@@ -1541,6 +1541,12 @@ _JOIN_DT = re.compile(
     r"(?i)^\s*(?:,\s*)?(?:at|by|around|about|from|on|@|-|,|before|after|in\s+the|this|from\s+about|between)?\s*(?:,\s*)?$"
 )
 _JOIN_RANGE = re.compile(r"(?i)^\s*(?:to|till|til|until|-|–|—|through|thru|and)\s*$")
+# A deadline word between a day and its time: "next tomorrow b4 5pm", "Friday no later than 4pm".
+# Only from a day to a clock or part of day, so "9am until Friday" stays two mentions.
+_JOIN_DEADLINE = re.compile(
+    r"(?i)^\s*(?:,\s*)?(?:b4|until|till|til|latest(?:\s+by)?|no\s+later\s+than|"
+    r"not\s+later\s+than|on\s+or\s+before)\s*(?:,\s*)?$"
+)
 
 
 def _place_time(a: _Atom, day: _dt.date | None, c: _Ctx) -> None:
@@ -1911,6 +1917,13 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
                 prev.append(a)  # "every Saturday morning", "daily at 6pm"
                 continue
             if (
+                a.kind in ("clock", "part")
+                and kinds == {"day"}
+                and _JOIN_DEADLINE.match(gap)
+            ):
+                prev.append(a)  # "tomorrow b4 noon": the time is the day's deadline
+                continue
+            if (
                 a.kind == "clock"
                 and kinds & {"day", "set"}
                 and len(clocks) == 1
@@ -2030,9 +2043,13 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
         result.cue = " ".join(x.cue for x in group if x.cue) or result.cue
         result.mod = next((x.mod for x in group if x.mod), None)
         for gap in gaps if clock2 is None else ():  # "from 8am to 5pm" is the range, not a limit
-            inner = re.search(r"(?i)\b(by|before|after|around|about|until|till|from)\s*$", gap)
+            inner = re.search(
+                r"(?i)\b(by|before|b4|after|around|about|until|till|til|from|latest(?:\s+by)?|"
+                r"no\s+later\s+than|not\s+later\s+than|on\s+or\s+before)\s*,?\s*$",
+                gap,
+            )
             if inner and result.mod is None:
-                result.mod = _MOD.get(inner[1].casefold())
+                result.mod = _MOD.get(re.sub(r"\s+", " ", inner[1].casefold()))
         result.lang = next((x.lang for x in group if x.lang != "en"), "en")
         result.conf = min(x.conf for x in group)
         result.kind_out = (

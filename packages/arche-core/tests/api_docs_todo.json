@@ -210,10 +210,6 @@
   "parameters: total_pairs, scored_pairs, engine_abstained, judge_unsure, agreements, divergences, by_engine",
   "Examples"
  ],
- "arche.llm.LLMConfig": [
-  "parameters: provider, model, api_key, base_url, temperature, max_tokens, timeout, extra",
-  "Examples"
- ],
  "arche.llm.LLMPlaceExtraction": [
   "parameters: mentions, violations, downgrades, model, prompt_sha256, pack",
   "Examples"

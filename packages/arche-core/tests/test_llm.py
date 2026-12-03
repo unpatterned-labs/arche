@@ -688,3 +688,41 @@ class TestPublicSurface:
 
         with pytest.raises(AttributeError, match="has no attribute"):
             _ = llm.not_a_real_name
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Ollama: where it is, what it is sent
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+class TestOllamaRequest:
+    @pytest.mark.parametrize("base_url,env,expected", [
+        (None, None, "http://localhost:11434"),
+        (None, "0.0.0.0:11434", "http://127.0.0.1:11434"),
+        (None, "gpu-box", "http://gpu-box:11434"),
+        (None, "https://ollama.example.org/", "https://ollama.example.org"),
+        ("http://gpu-box:8080/", "elsewhere:1", "http://gpu-box:8080"),
+    ])
+    def test_base_url(self, monkeypatch, base_url, env, expected):
+        from arche.llm.providers import ollama_base_url
+
+        if env is None:
+            monkeypatch.delenv("OLLAMA_HOST", raising=False)
+        else:
+            monkeypatch.setenv("OLLAMA_HOST", env)
+        assert ollama_base_url(LLMConfig(provider="ollama", base_url=base_url)) == expected
+
+    def test_payload_carries_seed_limit_and_extra(self):
+        from arche.llm.providers import _ollama_payload
+
+        cfg = LLMConfig(provider="ollama", model="qwen2.5:7b-instruct", seed=7, max_tokens=512,
+                        extra={"options": {"num_ctx": 8192}, "keep_alive": "10m"})
+        p = _ollama_payload(cfg, [{"role": "user", "content": "hi"}])
+        assert p["options"] == {"temperature": 0.0, "num_predict": 512, "seed": 7, "num_ctx": 8192}
+        assert p["keep_alive"] == "10m" and p["format"] == "json" and p["stream"] is False
+
+    def test_no_seed_sends_none(self):
+        from arche.llm.providers import _ollama_payload
+
+        p = _ollama_payload(LLMConfig(provider="ollama"), [])
+        assert "seed" not in p["options"]
