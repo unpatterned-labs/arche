@@ -31,14 +31,14 @@ def test_a_word_of_its_own_on_each_side_refutes(a, b):
 
 @pytest.mark.parametrize(("a", "b"), [
     ("Federal Ministry of Health", "FEDERAL MINISTRY OF HEALTH"),        # same words
-    ("Kestrel Dental", "KESTREL DENTAL CARE LIMITED"),                   # one side only leaves words out
-    ("Acme Trading Nig. Ltd", "ACME TRADING NIGERIA LIMITED"),           # abbreviation, country word
+    ("Kestrel Dental", "KESTREL DENTAL CARE LIMITED"),  # one side only leaves words out
+    ("Acme Trading Nig. Ltd", "ACME TRADING NIGERIA LIMITED"),  # abbreviation, country word
     ("Kalahaddi Ventures Ltd", "KALAHADI VENTURES LIMITED"),             # one word spelt two ways
     ("Northgate Intl Ltd", "NORTHGATE INTERNATIONAL LIMITED"),           # abbreviation
     ("Pine & Oak Health Ltd", "PINE AND OAK HEALTHCARE LIMITED"),        # joining word, containment
-    ("Birds Eye UK Ltd", "BIRDS EYE IRELAND LIMITED"),                   # countries: `country` judges these
-    ("Spring Park 1 Ltd", "SPRING PARK 2 LIMITED"),                      # codes: `designator` judges these
-    ("The Health Shop", "Health Shop Limited"),                          # joining word and legal form
+    ("Birds Eye UK Ltd", "BIRDS EYE IRELAND LIMITED"),  # countries: `country` judges these
+    ("Spring Park 1 Ltd", "SPRING PARK 2 LIMITED"),  # codes: `designator` judges these
+    ("The Health Shop", "Health Shop Limited"),  # joining word and legal form
 ])
 def test_silent_when_nothing_of_its_own_on_both_sides(a, b):
     assert compare_differing_words(a, b) is None

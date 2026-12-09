@@ -1199,6 +1199,39 @@ def reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     ``store=`` records every edge, and both lists, in a
     :class:`arche.ledger.Ledger`, so an edge can be looked up by its
     ``decision_id`` and replayed against the exact batch it was scored in.
+
+    ``names_field="names"`` (EXPERIMENTAL) scores each of a record's other
+    names as a candidate of its own: a list of strings, or of dicts with
+    ``name`` and ``kind`` (``former``, ``acronym``, ...). The record's other
+    fields are shared, and blocking and ``retrieve=`` see every name. One edge
+    per record pair is returned, the best, with ``matched_name`` saying which
+    name on each side matched and its kind (``"name"`` is the record's own).
+    The kind is reported, never scored: a match through a former name is a
+    match. The field name is pinned. Runs on the arche engine only.
+
+    ``known={"same": [...], "not_same": [...]}`` (EXPERIMENTAL) applies pairs
+    a person or an official source has settled, each ``{"a": id, "b": id}``
+    plus anything that says who and why (``source``, ``by``). A ``not_same``
+    pair is held back as far as ``no_match``, which no comparator can do; a
+    ``same`` pair is a ``match`` and keeps the score the comparators gave it
+    (scored with no floor when the engine dropped it). The edge carries
+    ``known`` with the reason. A pair in both lists raises ``ValueError``;
+    pairs naming an id not in the lists are returned in
+    ``result["known"]["unknown_ids"]``. A content hash of the pairs is pinned.
+
+    With neither, nothing changes: the same edges and decision ids as before.
+
+    Examples
+    --------
+    >>> from arche.resolve import reconcile
+    >>> left = [{"id": "doc-1", "name": "Federal Ministry of Health"}]
+    >>> right = [{"id": "ngpb:health", "name": "Federal Ministry of Health and Social Welfare",
+    ...           "names": [{"name": "Federal Ministry of Health", "kind": "former"}]}]
+    >>> result = reconcile(left, right, entity="legal_entity", names_field="names")
+    >>> (edge,) = result["matches"]
+    >>> right_name = edge["matched_name"].get("b")
+    >>> edge["decision"], right_name.get("kind")
+    ('match', 'former')
     """
     decl = _schema_to_decl({"schema": schema, "decl": decl})["decl"]
     result = _reconcile(list_a, list_b, comparators, entity=entity, tf=tf,
@@ -1220,6 +1253,13 @@ def _reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     """The engine dispatch behind :func:`reconcile`; see there."""
     extra_pins = dict(kwargs.pop("extra_pins", None) or {})
     false_merge_cost = kwargs.pop("false_merge_cost", None)
+    names_field = kwargs.pop("names_field", None)
+    known = kwargs.pop("known", None)
+    if names_field is not None or known:
+        return _reconcile_names_known(list_a, list_b, comparators, entity=entity, tf=tf,
+                                      decl=decl, names_field=names_field, known=known,
+                                      extra_pins=extra_pins,
+                                      false_merge_cost=false_merge_cost, **kwargs)
     # Read early: the token-frequency work below is arche's own scoring input,
     # and a backend that does not consume it must not pin one. Splink applies
     # term frequency inside its own name comparisons, so building a table here
@@ -1395,6 +1435,92 @@ def _reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     raise ValueError(
         f"unknown backend {backend!r}; available: 'auto' (default), 'arche', 'splink'"
     )
+
+
+def _reconcile_names_known(list_a, list_b, comparators, *, entity, tf, decl, names_field,
+                           known, extra_pins, false_merge_cost, **kwargs):
+    """:func:`reconcile` with ``names_field=`` and/or ``known=``; see there.
+
+    The engine scores as it always does. Before it, each record's other names
+    become candidates of their own; after it, one edge per record pair is kept
+    and settled pairs are applied. Both options are pinned, and decision ids
+    are computed last, over the edges as returned.
+    """
+    from arche.ids import edge_decision_id
+    from arche.resolve import _names_known as nk
+    from arche.resolve.reconcile import hold_ambiguous
+
+    backend = kwargs.pop("backend", None)
+    if backend not in (None, "auto", "arche"):
+        raise ValueError("names_field= and known= run on the arche engine; "
+                         f"backend={backend!r} is not supported with them")
+    id_field = kwargs.get("id_field", decl.id_field if decl is not None else "id")
+    name_field = kwargs.get("retrieve_field", "name")
+    settled = nk.normalise_known(known)
+    unique_match = kwargs.pop("unique_match", False)
+    pins = dict(extra_pins)
+    if names_field is not None:
+        if "candidate_pairs" in kwargs or "truth_pairs" in kwargs:
+            raise ValueError("names_field= does not take candidate_pairs= or truth_pairs= yet")
+        pins["names_field"] = names_field
+    if known:
+        pins["known"] = nk.known_pin(settled)
+
+    def run(a, b, **over):
+        return _reconcile(a, b, comparators, entity=entity, tf=tf, decl=decl,
+                          backend="arche", extra_pins=pins,
+                          false_merge_cost=false_merge_cost, **{**kwargs, **over})
+
+    if names_field is not None:
+        a_rows, origin_a = nk.expand(list(list_a), names_field=names_field,
+                                     name_field=name_field, id_field=id_field)
+        b_rows, origin_b = nk.expand(list(list_b), names_field=names_field,
+                                     name_field=name_field, id_field=id_field)
+    else:
+        a_rows, b_rows, origin_a, origin_b = list(list_a), list(list_b), None, None
+    engine_kw = {} if names_field is not None else {"unique_match": unique_match}
+    result = run(a_rows, b_rows, **engine_kw)
+    matches = result["matches"]
+    if names_field is not None:
+        matches = nk.collapse(matches, origin_a, origin_b)
+        if unique_match == "name_only":
+            raise ValueError("names_field= does not take unique_match='name_only' yet")
+        if unique_match:
+            hold_ambiguous(matches)
+
+    by_id_a = {repr(r.get(id_field, i)): r for i, r in enumerate(list_a)}
+    by_id_b = {repr(r.get(id_field, j)): r for j, r in enumerate(list_b)}
+
+    def score_pair(a_id, b_id):
+        ra, rb = by_id_a.get(repr(a_id)), by_id_b.get(repr(b_id))
+        if ra is None or rb is None:
+            return None
+        threshold = kwargs.get("threshold", 0.7)
+        one = [ra], [rb]
+        if names_field is not None:
+            ea, oa = nk.expand(one[0], names_field=names_field, name_field=name_field,
+                               id_field=id_field)
+            eb, ob = nk.expand(one[1], names_field=names_field, name_field=name_field,
+                               id_field=id_field)
+            edges = nk.collapse(run(ea, eb, block=None, review_margin=threshold + 1)["matches"],
+                                oa, ob)
+        else:
+            edges = run(*one, block=None, review_margin=threshold + 1)["matches"]
+        if not edges:
+            return None
+        edge = edges[0]
+        edge.pop("decision_id", None)
+        return edge
+
+    if known:
+        matches = nk.apply_known(matches, settled, score_pair)
+        result["known"] = {"unknown_ids": nk.unknown_ids(settled, set(by_id_a), set(by_id_b))}
+    for edge in matches:
+        edge["decision_id"] = edge_decision_id(edge, result["pins"])
+    matches.sort(key=lambda m: -1.0 if m.get("score") is None else m["score"], reverse=True)
+    result["matches"] = matches
+    result["count"] = len(matches)
+    return result
 
 
 def dedupe(records, comparators: list[dict] | None = None, *,
@@ -1797,6 +1923,11 @@ from arche.resolve._matcher import (  # noqa: E402
 )
 from arche.resolve._matcher import split_place_name as split_place_name  # noqa: E402
 from arche.resolve._matcher import to_match_record as to_match_record  # noqa: E402
+
+# isort: split
+# Acronyms, one checked table per country, expanded before `reconcile`.
+from arche.resolve._acronyms import acronyms_pin as acronyms_pin  # noqa: E402
+from arche.resolve._acronyms import expand_acronyms as expand_acronyms  # noqa: E402
 
 crosswalk = _renamed("crosswalk", "reconcile", reconcile)
 pairwise = _renamed("pairwise", "compare", compare)
