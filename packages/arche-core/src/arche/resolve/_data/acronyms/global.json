@@ -1,0 +1,77 @@
+{
+ "schema": "arche.acronyms.v1",
+ "scope": "global",
+ "checked": "2026-12-09",
+ "rule": "Only bodies whose name was read on their own site or another official page that names them with the acronym. Wikipedia is not a source.",
+ "entries": [
+  {
+   "acronym": "AfDB",
+   "name": "African Development Bank",
+   "kind": "development bank",
+   "site": "afdb.org",
+   "source_url": "https://www.cbn.gov.ng/MonetaryPolicy/AFDB.html",
+   "checked": "2026-12-09",
+   "note": "afdb.org behind Cloudflare; Central Bank of Nigeria page names 'The African Development Bank (AfDB)'"
+  },
+  {
+   "acronym": "GIZ",
+   "name": "Deutsche Gesellschaft für Internationale Zusammenarbeit GmbH",
+   "kind": "international donor",
+   "site": "giz.de",
+   "source_url": "https://www.giz.de/de",
+   "checked": "2026-12-09",
+   "note": "site adds GmbH"
+  },
+  {
+   "acronym": "SEforALL",
+   "name": "Sustainable Energy for All",
+   "kind": "international organisation",
+   "site": "seforall.org",
+   "source_url": "https://www.seforall.org/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "UNDP",
+   "name": "United Nations Development Programme",
+   "kind": "international organisation",
+   "site": "undp.org",
+   "source_url": "https://www.un.org/en/about-us/un-system",
+   "checked": "2026-12-09",
+   "note": "undp.org returned Access Denied; UN system page names 'The United Nations Development Programme (UNDP)'"
+  },
+  {
+   "acronym": "UNICEF",
+   "name": "United Nations Children's Fund",
+   "kind": "international organisation",
+   "site": "unicef.org",
+   "source_url": "https://www.un.org/en/about-us/un-system",
+   "checked": "2026-12-09",
+   "note": "unicef.org behind Cloudflare; UN system page names \"The United Nations Children's Fund (UNICEF)\""
+  },
+  {
+   "acronym": "USAID",
+   "name": "United States Agency for International Development",
+   "kind": "international donor",
+   "site": "usaid.gov",
+   "source_url": "https://www.state.gov/on-delivering-an-america-first-foreign-assistance-program",
+   "checked": "2026-12-09",
+   "note": "usaid.gov behind Cloudflare; State Department page names 'U.S. Agency for International Development (USAID)' and says State and USAID told Congress they would move some USAID functions to State by 1 July 2025 and end the rest"
+  },
+  {
+   "acronym": "USTDA",
+   "name": "United States Trade and Development Agency",
+   "kind": "international donor",
+   "site": "ustda.gov",
+   "source_url": "https://ustda.gov/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "WHO",
+   "name": "World Health Organization",
+   "kind": "international organisation",
+   "site": "who.int",
+   "source_url": "https://www.who.int/",
+   "checked": "2026-12-09"
+  }
+ ]
+}

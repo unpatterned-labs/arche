@@ -1,0 +1,485 @@
+{
+ "schema": "arche.acronyms.v1",
+ "scope": "ng",
+ "checked": "2026-12-09",
+ "rule": "Only bodies whose name was read on their own site or another official page that names them with the acronym. Wikipedia is not a source.",
+ "entries": [
+  {
+   "acronym": "BOI",
+   "name": "Bank of Industry Limited",
+   "kind": "federal development bank",
+   "site": "boi.ng",
+   "source_url": "https://www.boi.ng/",
+   "checked": "2026-12-09",
+   "note": "site says 'The Bank of Industry Limited (BOI)'; redirects to www"
+  },
+  {
+   "acronym": "BPP",
+   "name": "Bureau of Public Procurement",
+   "kind": "federal agency",
+   "site": "bpp.gov.ng",
+   "source_url": "https://bpp.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "CAC",
+   "name": "Corporate Affairs Commission",
+   "kind": "federal agency",
+   "site": "cac.gov.ng",
+   "source_url": "https://cac.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "CBN",
+   "name": "Central Bank of Nigeria",
+   "kind": "federal bank",
+   "site": "cbn.gov.ng",
+   "source_url": "https://www.cbn.gov.ng/",
+   "checked": "2026-12-09",
+   "note": "site redirects to www"
+  },
+  {
+   "acronym": "DBN",
+   "name": "Development Bank of Nigeria",
+   "kind": "development bank",
+   "site": "www.devbankng.com",
+   "source_url": "https://www.devbankng.com/",
+   "checked": "2026-12-09",
+   "note": "bare domain has a certificate for another name; use www.devbankng.com; CSV gave devbankng.com"
+  },
+  {
+   "acronym": "ECN",
+   "name": "Energy Commission of Nigeria",
+   "kind": "federal agency",
+   "site": "energy.gov.ng",
+   "source_url": "https://energy.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "EFCC",
+   "name": "Economic and Financial Crimes Commission",
+   "kind": "federal agency",
+   "site": "efcc.gov.ng",
+   "source_url": "https://efcc.gov.ng/",
+   "checked": "2026-12-09",
+   "note": "only the page title is in the static page: 'Economic and Financial Crimes Commission - EFCC'"
+  },
+  {
+   "acronym": "FCTA",
+   "name": "Federal Capital Territory Administration",
+   "kind": "federal administration",
+   "site": "fcta.gov.ng",
+   "source_url": "https://fcta.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "FIRS",
+   "name": "Nigeria Revenue Service",
+   "kind": "federal agency",
+   "site": null,
+   "source_url": "https://www.judy.legal/legislation/akn/ng/act/2025/4",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "Federal Inland Revenue Service"
+   ],
+   "former_names": [
+    {
+     "name": "Federal Inland Revenue Service",
+     "acronym": "FIRS",
+     "until": "2025-06-26"
+    }
+   ],
+   "note": "Nigeria Revenue Service (Establishment) Act, 2025, s.3(1), repeals the FIRS Act 2007 (s.40); assented and commenced 26 June 2025; the new name in use from 1 January 2026 (State House, 30 Dec 2025). The site was not read: the Act is the source."
+  },
+  {
+   "acronym": "FMoH",
+   "name": "Federal Ministry of Health and Social Welfare",
+   "kind": "federal ministry",
+   "site": "health.gov.ng",
+   "source_url": "https://health.gov.ng/",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "Federal Ministry of Health"
+   ],
+   "note": "renamed when portfolios were allocated on 16 Aug 2023 (announcement date; no gazette found). The site writes 'Federal Ministry of Health & Social Welfare' and the short forms FMoHSW and FMOH&SW.",
+   "former_names": [
+    {
+     "name": "Federal Ministry of Health",
+     "until": "2023-08-16"
+    }
+   ]
+  },
+  {
+   "acronym": "FMOH",
+   "name": "Federal Ministry of Health and Social Welfare",
+   "kind": "federal ministry",
+   "site": "health.gov.ng",
+   "source_url": "https://health.gov.ng/",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "Federal Ministry of Health"
+   ],
+   "note": "renamed when portfolios were allocated on 16 Aug 2023 (announcement date; no gazette found). The site writes 'Federal Ministry of Health & Social Welfare' and the short forms FMoHSW and FMOH&SW.",
+   "former_names": [
+    {
+     "name": "Federal Ministry of Health",
+     "until": "2023-08-16"
+    }
+   ]
+  },
+  {
+   "name": "Federal Ministry of Health and Social Welfare",
+   "kind": "federal ministry",
+   "site": "health.gov.ng",
+   "source_url": "https://health.gov.ng/",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "Federal Ministry of Health"
+   ],
+   "acronym": "FMOH&SW",
+   "former_names": [
+    {
+     "name": "Federal Ministry of Health",
+     "until": "2023-08-16"
+    }
+   ],
+   "note": "the ministry's own short form on health.gov.ng"
+  },
+  {
+   "acronym": "FMoHSW",
+   "name": "Federal Ministry of Health and Social Welfare",
+   "kind": "federal ministry",
+   "site": "health.gov.ng",
+   "source_url": "https://health.gov.ng/",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "Federal Ministry of Health"
+   ],
+   "note": "renamed; site uses FMoHSW, also FMoH and FMOH in places"
+  },
+  {
+   "name": "Federal Ministry of Health and Social Welfare",
+   "kind": "federal ministry",
+   "site": "health.gov.ng",
+   "source_url": "https://health.gov.ng/",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "Federal Ministry of Health"
+   ],
+   "acronym": "FMoHSW",
+   "former_names": [
+    {
+     "name": "Federal Ministry of Health",
+     "until": "2023-08-16"
+    }
+   ],
+   "note": "the ministry's own short form on health.gov.ng"
+  },
+  {
+   "acronym": "ICPC",
+   "name": "Independent Corrupt Practices and Other Related Offences Commission",
+   "kind": "federal agency",
+   "site": "icpc.gov.ng",
+   "source_url": "https://icpc.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NAFDAC",
+   "name": "National Agency for Food and Drug Administration and Control",
+   "kind": "federal agency",
+   "site": "nafdac.gov.ng",
+   "source_url": "https://nafdac.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NAPTIN",
+   "name": "National Power Training Institute of Nigeria",
+   "kind": "federal agency",
+   "site": "naptin.gov.ng",
+   "source_url": "https://naptin.gov.ng/",
+   "checked": "2026-12-09",
+   "note": "page title drops 'of Nigeria'; body uses the full name"
+  },
+  {
+   "acronym": "NBET",
+   "name": "Nigerian Bulk Electricity Trading Plc",
+   "kind": "federal company",
+   "site": "nbet.com.ng",
+   "source_url": "https://nbet.com.ng/",
+   "checked": "2026-12-09",
+   "note": "site writes it both as Nigerian and Nigeria Bulk Electricity Trading Plc"
+  },
+  {
+   "acronym": "NBS",
+   "name": "National Bureau of Statistics",
+   "kind": "federal agency",
+   "site": "nigerianstat.gov.ng",
+   "source_url": "https://nigerianstat.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NCC",
+   "name": "Nigerian Communications Commission",
+   "kind": "federal regulator",
+   "site": "ncc.gov.ng",
+   "source_url": "https://ncc.gov.ng/",
+   "checked": "2026-12-09",
+   "note": "Other meaning: Nigerian Copyright Commission (copyright.gov.ng)"
+  },
+  {
+   "acronym": "NCC",
+   "name": "Nigerian Copyright Commission",
+   "kind": "federal agency",
+   "site": "copyright.gov.ng",
+   "source_url": "https://copyright.gov.ng/about-us/",
+   "checked": "2026-12-09",
+   "note": "site writes 'The Nigerian Copyright Commission (NCC)'. Other meaning: Nigerian Communications Commission"
+  },
+  {
+   "acronym": "NCDC",
+   "name": "Nigeria Centre for Disease Control and Prevention",
+   "kind": "federal agency",
+   "site": "ncdc.gov.ng",
+   "source_url": "https://ncdc.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NCS",
+   "name": "Nigeria Computer Society",
+   "kind": "professional body",
+   "site": "ncs.org.ng",
+   "source_url": "https://www.ncs.org.ng/",
+   "checked": "2026-12-09",
+   "note": "site redirects to www. Other meaning: Nigeria Customs Service"
+  },
+  {
+   "acronym": "NCS",
+   "name": "Nigeria Customs Service",
+   "kind": "federal agency",
+   "site": "customs.gov.ng",
+   "source_url": "https://fmino.gov.ng/tag/nigeria-customs-service-ncs/",
+   "checked": "2026-12-09",
+   "note": "customs.gov.ng behind Cloudflare; Federal Ministry of Information page names 'Nigeria Customs Service (NCS)'. Other meaning: Nigeria Computer Society (ncs.org.ng)"
+  },
+  {
+   "acronym": "NDPHC",
+   "name": "Niger Delta Power Holding Company Limited",
+   "kind": "federal company",
+   "site": "ndphc.net",
+   "source_url": "https://ndphc.net/",
+   "checked": "2026-12-09",
+   "note": "site also writes it without Limited"
+  },
+  {
+   "acronym": "NEMA",
+   "name": "National Emergency Management Agency",
+   "kind": "federal agency",
+   "site": "nema.gov.ng",
+   "source_url": "https://nema.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NEMSA",
+   "name": "Nigerian Electricity Management Services Agency",
+   "kind": "federal agency",
+   "site": "nemsa.gov.ng",
+   "source_url": "https://nemsa.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NEP",
+   "name": "Nigeria Electrification Programme",
+   "kind": "federal programme",
+   "site": "nep.rea.gov.ng",
+   "source_url": "https://nep.rea.gov.ng/",
+   "checked": "2026-12-09",
+   "note": "nep.rea.gov.ng writes Programme; REA's menu and the World Bank (P161885) write Project. One programme.",
+   "also_known_as": [
+    "Nigeria Electrification Project"
+   ]
+  },
+  {
+   "acronym": "NEPC",
+   "name": "Nigerian Export Promotion Council",
+   "kind": "federal agency",
+   "site": "nepc.gov.ng",
+   "source_url": "https://nepc.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NERC",
+   "name": "Nigerian Electricity Regulatory Commission",
+   "kind": "federal regulator",
+   "site": "nerc.gov.ng",
+   "source_url": "https://nerc.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NHFR",
+   "name": "Nigeria Health Facility Registry",
+   "kind": "federal register",
+   "site": "hfr.fmohconnect.gov.ng",
+   "source_url": "https://hfr.fmohconnect.gov.ng/about",
+   "checked": "2026-12-09",
+   "note": "hfr.health.gov.ng has a certificate for another name and did not load; the registry now runs at hfr.fmohconnect.gov.ng ('NHFR | About', 'Nigeria Health Facility Registry'); CSV gave hfr.health.gov.ng"
+  },
+  {
+   "acronym": "NHIA",
+   "name": "National Health Insurance Authority",
+   "kind": "federal agency",
+   "site": "nhia.gov.ng",
+   "source_url": "https://www.nhia.gov.ng/",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "National Health Insurance Scheme"
+   ],
+   "note": "site says the NHIA Act was signed 19 May 2022, replacing the National Health Insurance Scheme Act; site redirects to www"
+  },
+  {
+   "acronym": "NHIS",
+   "name": "National Health Insurance Scheme",
+   "kind": "federal agency (former)",
+   "site": "nhia.gov.ng",
+   "source_url": "https://www.nhia.gov.ng/",
+   "checked": "2026-12-09",
+   "note": "former body; the NHIA site says the NHIA Act (2022) replaced the NHIS Act (it gives the NHIS Act as 1999 in one place and 2004 in another)"
+  },
+  {
+   "acronym": "NIPC",
+   "name": "Nigerian Investment Promotion Commission",
+   "kind": "federal agency",
+   "site": "nipc.gov.ng",
+   "source_url": "https://nigeria.gov.ng/about-nigeria/invest-in-nigeria/",
+   "checked": "2026-12-09",
+   "note": "nipc.gov.ng failed twice (connection dropped); the Nigerian Information Portal names 'Nigerian Investment Promotion Commission (NIPC)'"
+  },
+  {
+   "acronym": "NISO",
+   "name": "Nigerian Independent System Operator",
+   "kind": "federal company",
+   "site": null,
+   "source_url": "https://nerc.gov.ng/wp-content/uploads/2024/05/Order-on-the-Establishment-of-the-Independent-System-Operator-for-NESI-1.pdf",
+   "checked": "2026-12-09",
+   "note": "established by NERC Order NERC/2024/45, effective 1 May 2024, taking the system-operator role from TCN; the site was not read, the order is the source."
+  },
+  {
+   "acronym": "NNPC",
+   "name": "Nigerian National Petroleum Company Limited",
+   "kind": "federal company",
+   "site": "nnpcgroup.com",
+   "source_url": "https://nnpcgroup.com/who-we-are",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "Nigerian National Petroleum Corporation"
+   ],
+   "note": "site styles itself NNPC Limited / NNPC Ltd; names the earlier Nigerian National Petroleum Corporation"
+  },
+  {
+   "acronym": "NPA",
+   "name": "Nigerian Ports Authority",
+   "kind": "federal agency",
+   "site": "nigerianports.gov.ng",
+   "source_url": "http://nigerianports.gov.ng/",
+   "checked": "2026-12-09",
+   "note": "https failed (incomplete certificate chain; www gave 502); read over plain http"
+  },
+  {
+   "acronym": "NPC",
+   "name": "National Population Commission",
+   "kind": "federal agency",
+   "site": "nationalpopulation.gov.ng",
+   "source_url": "http://nationalpopulation.gov.ng/",
+   "checked": "2026-12-09",
+   "note": "https failed (incomplete certificate chain); read over plain http. Other meaning: NPC is also a legal form in South Africa (from the CSV, not checked here) Other meaning: Nigerian Press Council (presscouncil.gov.ng)"
+  },
+  {
+   "acronym": "NPC",
+   "name": "Nigerian Press Council",
+   "kind": "federal parastatal",
+   "site": "presscouncil.gov.ng",
+   "source_url": "https://presscouncil.gov.ng/service/",
+   "checked": "2026-12-09",
+   "note": "under the Federal Ministry of Information. Other meaning: National Population Commission"
+  },
+  {
+   "acronym": "NPHCDA",
+   "name": "National Primary Health Care Development Agency",
+   "kind": "federal agency",
+   "site": "nphcda.gov.ng",
+   "source_url": "https://nphcda.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "NRS",
+   "name": "Nigeria Revenue Service",
+   "kind": "federal agency",
+   "site": null,
+   "source_url": "https://www.judy.legal/legislation/akn/ng/act/2025/4",
+   "checked": "2026-12-09",
+   "also_known_as": [
+    "Federal Inland Revenue Service"
+   ],
+   "former_names": [
+    {
+     "name": "Federal Inland Revenue Service",
+     "acronym": "FIRS",
+     "until": "2025-06-26"
+    }
+   ],
+   "note": "Nigeria Revenue Service (Establishment) Act, 2025, s.3(1), repeals the FIRS Act 2007 (s.40); assented and commenced 26 June 2025; the new name in use from 1 January 2026 (State House, 30 Dec 2025). The site was not read: the Act is the source."
+  },
+  {
+   "acronym": "NSIA",
+   "name": "Nigeria Sovereign Investment Authority",
+   "kind": "federal agency",
+   "site": "nsia.com.ng",
+   "source_url": "https://nsia.com.ng/",
+   "checked": "2026-12-09",
+   "note": "'NSIA Insurance Limited' is a Lagos insurer (press only, so not listed); it writes its full name, and a bare NSIA is this body"
+  },
+  {
+   "acronym": "NUPRC",
+   "name": "Nigerian Upstream Petroleum Regulatory Commission",
+   "kind": "federal regulator",
+   "site": "nuprc.gov.ng",
+   "source_url": "https://nuprc.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "REA",
+   "name": "Rural Electrification Agency",
+   "kind": "federal agency",
+   "site": "rea.gov.ng",
+   "source_url": "https://rea.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "SMEDAN",
+   "name": "Small and Medium Enterprises Development Agency of Nigeria",
+   "kind": "federal agency",
+   "site": "smedan.gov.ng",
+   "source_url": "https://smedan.gov.ng/about-us/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "SON",
+   "name": "Standards Organisation of Nigeria",
+   "kind": "federal agency",
+   "site": "son.gov.ng",
+   "source_url": "https://son.gov.ng/",
+   "checked": "2026-12-09"
+  },
+  {
+   "acronym": "TCN",
+   "name": "Transmission Company of Nigeria",
+   "kind": "federal company",
+   "site": "tcn.org.ng",
+   "source_url": "https://tcn.org.ng/",
+   "checked": "2026-12-09",
+   "note": "site writes 'Transmission Company of Nigeria PLC', incorporated November 2005. Its system-operator role passed to NISO (NERC Order NERC/2024/45, effective 1 May 2024).",
+   "also_known_as": [
+    "Transmission Company of Nigeria PLC"
+   ]
+  }
+ ]
+}
