@@ -472,6 +472,11 @@ ENTITY_PACKS["legal_entity"] = [
     # `group_words`: `Pondwell Limited` and `Pondwell Holdings Limited` are two
     # companies. `rival` cannot see it, because the group word is common.
     {"field": "name", "kind": "group_words", "weight": 0.0, "refutes_below": 0.5},
+    # `differing_words`: `Federal Ministry of Health` and `Federal Ministry of
+    # Agriculture` are two bodies. Each name has a word the other lacks, and the
+    # words are common, so `rival` cannot see it. Mutual, so a shorter name that
+    # only leaves words out is not held. See `_name_markers`.
+    {"field": "name", "kind": "differing_words", "weight": 0.0, "refutes_below": 0.5},
 ]
 
 # Organisation names written two ways ("Marks & Spencer P.L.C." / "MARKS AND SPENCER
@@ -898,6 +903,11 @@ COMPARATOR_NOTES = {
                    "name their companies apart -- Holdings, Services, "
                    "Properties -- or in a closing letter. It can only hold a "
                    "pair back",
+    "differing_words": "whether each of two company names has a word the other "
+                       "lacks -- Ministry of Health against Ministry of "
+                       "Agriculture -- setting aside joining words, legal forms, "
+                       "country words, codes and spelling variants. Silent when "
+                       "one name only leaves words out. It can only hold a pair back",
     "postcode": "whether two postal codes agree -- same code, same district, "
                 "or different districts. Silent when either side has none. "
                 "In the site pack it can only hold a pair back",

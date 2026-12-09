@@ -29,7 +29,7 @@ class TestPack:
         org = [s for s in ENTITY_PACKS["organisation"] if s.get("kind") != "premises"]
         pack = ENTITY_PACKS["legal_entity"]
         assert pack[: len(org)] == org
-        assert [s["kind"] for s in pack[len(org):]] == ["rival", "group_words"]
+        assert [s["kind"] for s in pack[len(org):]] == ["rival", "group_words", "differing_words"]
         assert not any(s.get("kind") == "premises" for s in pack)
 
     def test_uses_the_organisation_frequency_table(self):

@@ -88,6 +88,12 @@ PHONE_PATTERNS: dict[str, dict] = {
             "071", "072", "073", "074", "076", "078", "079",
             "081", "082", "083", "084",
         ],
+        # Geographic numbers, 01x to 05x (Johannesburg 011, Pretoria 012,
+        # Cape Town 021, Durban 031, Bloemfontein 051). Taken only when the +27
+        # is written or South Africa is the text's country: a bare 10-digit
+        # run starting 0[1-5] is an order or account number as often as a
+        # landline (Z5, 8 Dec 2026).
+        "landline_prefixes": [f"0{a}{b}" for a in "12345" for b in "0123456789"],
         "prefix_style": "local",
     },
     "GH": {
@@ -451,21 +457,23 @@ def _try_match_international(digits: str) -> dict | None:
             spec = PHONE_PATTERNS[iso]
             if len(subscriber) != spec["intl_length"]:
                 continue
-            if _matches_prefix(subscriber, spec):
-                return {
-                    "country": spec["country"],
-                    "country_code": spec["country_code"],
-                    "country_name": spec["country_name"],
-                    "subscriber": subscriber,
-                    "international": f"+{cc}{subscriber}",
-                    "local": _to_local(subscriber, spec),
-                }
+            for line_type, landline in (("mobile", False), ("fixed_line", True)):
+                if _matches_prefix(subscriber, spec, landline=landline):
+                    return {
+                        "country": spec["country"],
+                        "country_code": spec["country_code"],
+                        "country_name": spec["country_name"],
+                        "subscriber": subscriber,
+                        "international": f"+{cc}{subscriber}",
+                        "local": _to_local(subscriber, spec),
+                        "line_type": line_type,
+                    }
     return None
 
 
-def _matches_prefix(subscriber: str, spec: dict) -> bool:
-    """Check if subscriber digits match any known mobile prefix for this country."""
-    prefixes = spec["mobile_prefixes"]
+def _matches_prefix(subscriber: str, spec: dict, *, landline: bool = False) -> bool:
+    """Whether subscriber digits match a mobile prefix (with ``landline``, a landline prefix)."""
+    prefixes = spec.get("landline_prefixes", []) if landline else spec["mobile_prefixes"]
     style = spec["prefix_style"]
 
     if style == "local":
@@ -492,8 +500,13 @@ def _to_local(subscriber: str, spec: dict) -> str:
     return subscriber
 
 
-def _try_match_local(digits: str, default_country: str) -> dict | None:
-    """Try to match a digit string as a local number in the default country."""
+def _try_match_local(digits: str, default_country: str, *, landline: bool = False) -> dict | None:
+    """Try to match a digit string as a local number in the default country.
+
+    ``landline`` also accepts the country's landline prefixes. It is set only
+    when ``default_country`` is the text's stated country, never in the
+    every-country fallback.
+    """
     if default_country not in PHONE_PATTERNS:
         return None
     spec = PHONE_PATTERNS[default_country]
@@ -501,11 +514,13 @@ def _try_match_local(digits: str, default_country: str) -> dict | None:
     if len(digits) != spec["local_length"]:
         return None
 
-    # Check if starts with known prefix
-    for p in spec["mobile_prefixes"]:
-        if spec["prefix_style"] == "local":
+    kinds = [("mobile", spec["mobile_prefixes"])]
+    if landline:
+        kinds.append(("fixed_line", spec.get("landline_prefixes", [])))
+    for line_type, prefixes in kinds:
+        for p in prefixes:
             if digits.startswith(p):
-                subscriber = digits[1:]  # strip the leading 0
+                subscriber = digits[1:] if spec["prefix_style"] == "local" else digits
                 return {
                     "country": spec["country"],
                     "country_code": spec["country_code"],
@@ -513,17 +528,7 @@ def _try_match_local(digits: str, default_country: str) -> dict | None:
                     "subscriber": subscriber,
                     "international": f"+{spec['country_code']}{subscriber}",
                     "local": digits,
-                }
-        else:
-            if digits.startswith(p):
-                subscriber = digits
-                return {
-                    "country": spec["country"],
-                    "country_code": spec["country_code"],
-                    "country_name": spec["country_name"],
-                    "subscriber": subscriber,
-                    "international": f"+{spec['country_code']}{subscriber}",
-                    "local": digits,
+                    "line_type": line_type,
                 }
     return None
 
@@ -589,7 +594,7 @@ def parse_african_phone(
 
         # Then try local format against default country
         if parsed is None:
-            parsed = _try_match_local(pure_digits, default_country)
+            parsed = _try_match_local(pure_digits, default_country, landline=True)
 
         # Last resort: try all countries -- but only for a number written the
         # way a person writes a phone number, with its trunk zero. A bare run
@@ -653,7 +658,7 @@ def normalize_phone(
             return result["international"]
 
     # Try local
-    result = _try_match_local(pure_digits, default_country)
+    result = _try_match_local(pure_digits, default_country, landline=True)
     if result:
         return result["international"]
 

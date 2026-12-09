@@ -121,7 +121,7 @@ _FIELD_COMPARATORS = {
 _STRUCTURAL_KINDS = frozenset({
     "geo", "containment", "postcode", "date", "type", "code", "spec",
     "premises", "tokenset", "rival", "tftoken", "designator", "country",
-    "group_words", "house_number",
+    "group_words", "differing_words", "house_number",
 })
 
 
@@ -253,6 +253,10 @@ def _shipped_asset_pins(comparators: list[dict]) -> dict[str, str]:
         from arche.resolve._name_markers import group_words_pin
 
         out["group_words"] = group_words_pin()
+    if any(spec.get("kind") == "differing_words" for spec in comparators):
+        from arche.resolve._name_markers import differing_words_pin
+
+        out["differing_words"] = differing_words_pin()
     return out
 
 
@@ -472,12 +476,13 @@ def _field_sim(
             return compare_specs(str(ra[field]), str(rb[field]), category)
         table = (code_tf or {}).get(category) if isinstance(code_tf, dict) else code_tf
         return compare_codes(str(ra[field]), str(rb[field]), table, category)
-    if kind in ("designator", "country", "group_words"):
+    if kind in ("designator", "country", "group_words", "differing_words"):
         # Unit labels, country words and group words in a name: refute-only.
         # See `arche.resolve._name_markers`.
         from arche.resolve._name_markers import (
             compare_countries,
             compare_designators,
+            compare_differing_words,
             compare_group_words,
         )
 
@@ -485,7 +490,8 @@ def _field_sim(
         if ra.get(field) in (None, "") or rb.get(field) in (None, ""):
             return None
         fn = {"designator": compare_designators, "country": compare_countries,
-              "group_words": compare_group_words}[kind]
+              "group_words": compare_group_words,
+              "differing_words": compare_differing_words}[kind]
         return fn(str(ra[field]), str(rb[field]))
     if kind == "house_number":
         # The house number of two addresses on one road, read apart from the

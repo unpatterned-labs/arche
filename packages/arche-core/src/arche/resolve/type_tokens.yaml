@@ -336,6 +336,37 @@ organization:
       - proprietary limited
       - pty ltd
       - pty
+  # South African forms (Z4, 8 Dec 2026). The enterprise type is also the last
+  # two digits of a CIPC number (detect/za/ids.py).
+  SOC_LTD:
+    description: State-owned company (ZA), written "SOC Ltd". Read whole, so "SOC Ltd" is SOC, not LTD.
+    legal_form: true
+    synonyms:
+      - state owned company
+      - state-owned company
+      - soc limited
+      - soc ltd
+      # no bare "soc" (and the key is SOC_LTD, since a key is read as a synonym too): "Co-operative Soc." is a society
+  NPC:
+    description: Non-profit company (ZA; before 2011 a "section 21 company").
+    legal_form: true
+    synonyms:
+      - non-profit company
+      - non profit company
+      - section 21 company
+      - npc
+  CC:
+    description: Close corporation (ZA). No new ones since 2011; many converted to (Pty) Ltd.
+    legal_form: true
+    synonyms:
+      - close corporation
+      - cc
+  INC:
+    description: Incorporated. A US corporation, or a ZA personal liability company (its directors are jointly liable). "Incorporated trustees" stays INC_TRUSTEES (longer synonyms are read first).
+    legal_form: true
+    synonyms:
+      - incorporated
+      - inc
   SA_CORP:
     description: Société anonyme / sociedade anónima — Francophone and Lusophone public company.
     legal_form: true

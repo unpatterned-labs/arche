@@ -5,7 +5,8 @@
 
 Per PRD §4.2 FR-DETECT-5. The SA ID Number is a 13-digit identifier with
 structural decoding (date of birth, gender, citizenship) and a Luhn check.
-Future expansion (Week 2): tax reference, passport.
+Also: the CIPC company number, the SARS tax reference (cue-anchored) and the
+passport (cue-anchored).
 
 Public API::
 
@@ -80,6 +81,36 @@ def _validate_za_tax_ref(text: str) -> tuple[bool, dict]:
     return True, {}
 
 
+#: CIPC enterprise type codes, the last two digits of a registration number.
+#: From memory, not a published CIPC table: used only as metadata, never to
+#: reject a number (Z4, 8 Dec 2026).
+_CIPC_TYPES = {
+    "06": "public_company",
+    "07": "private_company",
+    "08": "non_profit_company",
+    "21": "personal_liability_company",
+    "23": "close_corporation",
+    "30": "state_owned_company",
+}
+
+
+def _validate_za_cipc(text: str) -> tuple[bool, dict]:
+    """South African company registration number (CIPC enterprise number).
+
+    Format: ``YYYY/NNNNNN/NN``: the year of registration, a six-digit serial
+    and a two-digit enterprise type (07 is a private company). A close
+    corporation's number may carry a ``CK`` prefix. There is no check digit,
+    so the validation is the shape and a plausible year.
+    """
+    m = re.fullmatch(r"(?:CK\s?)?(\d{4})/(\d{6})/(\d{2})", text.strip(), re.IGNORECASE)
+    if not m or not 1900 <= int(m.group(1)) <= 2099:
+        return False, {}
+    meta = {"registered_year": int(m.group(1)), "enterprise_type_code": m.group(3)}
+    if m.group(3) in _CIPC_TYPES:
+        meta["entity_type"] = _CIPC_TYPES[m.group(3)]
+    return True, meta
+
+
 def _validate_za_passport(text: str) -> tuple[bool, dict]:
     """South African Passport - 1 letter + 8 digits.
 
@@ -132,6 +163,22 @@ ZA_PATTERNS: dict[str, dict] = {
         "validator": _validate_za_tax_ref,
         "base_confidence": 0.80,  # the cue word is doing the work
     },
+    "ZA_CIPC": {
+        "country": "ZA",
+        "id_type": "RC",
+        "description": "South Africa company registration number: YYYY/NNNNNN/NN (CIPC)",
+        # The slashes and the 4-6-2 grouping are the evidence: a date never has
+        # a six-digit middle, and an order number is rarely written this way.
+        # A company number is a juristic person's identifier, and POPIA
+        # protects juristic persons, so it is detected; the statute pack says
+        # what to do with it (PII-2-RC: retain).
+        "pattern": re.compile(
+            r"(?<![A-Za-z0-9/])((?:CK\s?)?\d{4}/\d{6}/\d{2})(?![0-9/])",
+            re.IGNORECASE,
+        ),
+        "validator": _validate_za_cipc,
+        "base_confidence": 0.85,
+    },
     "ZA_PASSPORT": {
         "country": "ZA",
         "id_type": "PASSPORT",
@@ -150,11 +197,11 @@ ZA_PATTERNS: dict[str, dict] = {
 
 
 def detect_south_african_ids(text: str) -> list[NationalID]:
-    """Detect South African identifiers: SA ID, tax reference, passport."""
+    """Detect South African identifiers: SA ID, company number, tax reference, passport."""
     results: list[NationalID] = []
     seen_spans: set[tuple[int, int]] = set()
     # SA ID (13 digits) is the most specific, so process it first.
-    for key in ("ZA_ID", "ZA_PASSPORT", "ZA_TAX_REF"):
+    for key in ("ZA_ID", "ZA_CIPC", "ZA_PASSPORT", "ZA_TAX_REF"):
         spec = ZA_PATTERNS[key]
         for m in spec["pattern"].finditer(text):
             span = (m.start(1), m.end(1))

@@ -41,6 +41,12 @@ import re
 
 from arche.workflow._primitive import Detection
 
+#: A tax label straight before a number: the number is the tax reference.
+_TAX_CONTEXT = re.compile(
+    r"(?i)\b(?:sars|income\s+tax|tax(?:\s*(?:ref(?:erence)?|reg(?:istration)?|id|number))?|tin|utr)\b"
+    r"(?:\s+(?:no|number|num|#))?\.?\s*(?::|#|-)?\s*$"
+)
+
 # Prefix-validated (not checksum-validated), so below the 1.0 of structurally
 # validated IDs but high because the per-country prefix tables are specific.
 _PHONE_CONFIDENCE = 0.9
@@ -104,6 +110,11 @@ def detect_phones(text: str, *, default_country: str = "NG") -> list[Detection]:
     # 0123456789 has a Lagos landline's shape)
     hits = [h for h in hits
             if not ACCOUNT_CONTEXT.search(text[max(0, h["start"] - 40):h["start"]])]
+    # and a number straight after a tax label is a tax reference: a SARS
+    # reference (ten digits, 0/1/2/3/9 first) has a Johannesburg or Pretoria
+    # landline's shape once ZA landlines are read (Z5, 8 Dec 2026)
+    hits = [h for h in hits
+            if not _TAX_CONTEXT.search(text[max(0, h["start"] - 40):h["start"]])]
 
     detections = [
         Detection(
@@ -118,6 +129,7 @@ def detect_phones(text: str, *, default_country: str = "NG") -> list[Detection]:
             metadata={
                 "international": hit.get("international"),
                 "country": hit.get("country"),
+                **({"line_type": hit["line_type"]} if hit.get("line_type") else {}),
             },
         )
         for hit in hits
