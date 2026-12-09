@@ -1227,8 +1227,10 @@ def reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     >>> left = [{"id": "doc-1", "name": "Federal Ministry of Health"}]
     >>> right = [{"id": "ngpb:health", "name": "Federal Ministry of Health and Social Welfare",
     ...           "names": [{"name": "Federal Ministry of Health", "kind": "former"}]}]
-    >>> edge = reconcile(left, right, entity="legal_entity", names_field="names")["matches"][0]
-    >>> edge["decision"], edge["matched_name"]["b"]["kind"]
+    >>> result = reconcile(left, right, entity="legal_entity", names_field="names")
+    >>> (edge,) = result["matches"]
+    >>> right_name = edge["matched_name"].get("b")
+    >>> edge["decision"], right_name.get("kind")
     ('match', 'former')
     """
     decl = _schema_to_decl({"schema": schema, "decl": decl})["decl"]
