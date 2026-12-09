@@ -1,0 +1,31 @@
+project:
+  type: book
+  output-dir: _book
+
+book:
+  title: "arche in action"
+  subtitle: "One distributor's data, and what arche can do with it"
+  author: "unpatterned.org"
+  chapters:
+    - index.qmd
+    - 01-the-data.qmd
+    - 02-masking.qmd
+    - 03-places.qmd
+    - 04-time.qmd
+    - 05-matching.qmd
+    - 06-the-encoder.qmd
+    - 07-keeping-decisions.qmd
+    - 08-what-we-learned.qmd
+
+format:
+  html:
+    theme: cosmo
+    code-overflow: wrap
+    toc: true
+
+execute:
+  echo: true
+  warning: false
+  freeze: auto
+
+jupyter: python3

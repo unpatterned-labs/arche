@@ -1,0 +1,169 @@
+# arche
+
+> arche decides whether messy records of people, organisations, places and products describe one real-world thing, shows the evidence, and keeps a receipt you can replay. It also finds and masks personal data under a named statute, reads places and their roles out of free text, and reads time expressions. It runs locally, offline on the base install, in Python 3.11+. Package: `arche-core` on PyPI. Licence: Apache-2.0.
+
+This file is for language models and agents writing code that uses arche. It gives the rules that change what correct code looks like, a short example for each task, and links to the full pages. Every example here runs on arche-core 0.13.0 and is executed in the project's test suite.
+
+## Install
+
+```bash
+pip install arche-core                 # the base install: rules, no models, no network
+pip install "arche-core[detect]"       # torch and transformers: the personal-data model and the organisation encoder
+pip install "arche-core[llm]"          # OpenAI and Anthropic clients for the model hooks
+pip install "arche-core[mcp]"          # the MCP server
+```
+
+## Rules to follow when writing code against arche
+
+1. **Three outcomes, not two.** A decision is `same_entity`, `review` or `different` (`compare`), or `match` or `review` (`reconcile`, `dedupe`). `review` is not a match: hand it to a person or to more evidence. A pair missing from `reconcile` output is below the review band, not proven different.
+2. **Branch on the decision, never on the score.** Scores and confidences are calibration and change between releases. `identity`, `action` and `decision` are the contract.
+3. **`decision_id` is a content hash under one engine.** The same inputs and the same installed version give the same id. A new version may move it; `ledger.replay(id)` says what changed.
+4. **Pass `jurisdiction=` for personal data.** It picks the statute (`NG`, `GB`, `KE`, `ZA`, `US`, `GH` and others). Without it arche infers the country from the text and raises `JurisdictionRequiredError` when the evidence is thin; do not catch that and carry on.
+5. **Values stay out of reports.** Spans, receipts and reports give offsets, categories and field names. A method that can show values takes `reveal=True`; leave it off unless the user asked to see them.
+6. **No anchor, no date.** `extract_times` resolves "tomorrow" only against the `anchor=` you pass (when the text was written). Ambiguous readings come back with `ambiguous=True` and every reading in `alternatives`; show the ambiguity, do not pick silently.
+7. **Models propose; rules decide.** `propose=` on `extract_places` and `extract_times` adds a language model, but every proposal is checked against the text and the rules' tables, and the rules' own findings stand. The organisation encoder adds candidate pairs; the comparators still decide.
+8. **Experimental:** `arche.time`, place roles, and the `legal_entity` pack. Say so when you rely on them.
+
+## Find and mask personal data
+
+```python
+import arche
+
+text = "Call Amaka Obi on 0803 123 4567 about invoice 88."
+copy = arche.deidentify(text, jurisdiction="NG", backend="basic", method="mask")
+print(copy.text)            # Call [NAME] [NAME] on [PHONE] about invoice 88.
+print(copy.by_category())   # {'PII-1-NAME': 2, 'PII-3-PHONE': 1}
+print(copy.decision_id[:11])  # red:sha256:
+
+for d in arche.detect_pii("Email jo@example.com or ring 07700 900123.", jurisdiction="GB", backend="basic"):
+    print(d.category, d.start, d.end)   # PII-3-EMAIL 6 20, then PII-3-PHONE 29 41
+```
+
+`method` is `statute` (the statute pack decides per category, the default), `mask`, `token` or `drop`. `backend` is `auto` (rules, plus the model when `[detect]` is installed), `basic` (rules only) or `gliner2-pii`. Guide: https://unpatterned-labs.github.io/arche/guides/find-and-mask/
+
+## Compare two records
+
+```python
+receipt = arche.compare(
+    {"name": "Brindle Foods Ltd", "address": "4 Mill Lane, Leeds LS1 4AB"},
+    {"name": "BRINDLE FOODS LIMITED", "address": "4 Mill Lane, Leeds LS1 4AB"},
+    entity="organisation",
+)
+print(receipt.identity, receipt.action)   # same_entity merge
+print(receipt.explanation[:40])
+```
+
+Records are plain dicts with your own field names. `entity` picks the pack: `person`, `organisation`, `legal_entity`, `site`, `place`, `health_facility`, `product_electronics`, `product_grocery`, `product_home_goods`, `artist`. `arche.describe(entity)` lists the fields each pack reads. Guide: https://unpatterned-labs.github.io/arche/guides/compare-two-records/
+
+## Match two lists, collapse one, look one up
+
+```python
+suppliers = [{"id": "s1", "name": "Brindle Foods Ltd", "address": "4 Mill Lane, Leeds LS1 4AB"}]
+register = [{"id": "c1", "name": "BRINDLE FOODS LIMITED", "address": "4 Mill Lane, Leeds LS1 4AB"},
+            {"id": "c2", "name": "HARROW PARK BAKERY LTD", "address": "9 High St, York YO1 7AA"}]
+
+result = arche.reconcile(suppliers, register, entity="organisation")
+print([(e["a_id"], e["b_id"], e["decision"]) for e in result["matches"]])   # [('s1', 'c1', 'match')]
+
+hit = arche.find(suppliers[0], register, entity="organisation")
+print(hit["verdict"])           # found  (or ambiguous, or not_found)
+
+groups = arche.dedupe(register + [{"id": "c3", "name": "Brindle Foods Limited",
+                                   "address": "4 Mill Lane, Leeds LS1 4AB"}], entity="organisation")
+print([c["members"] for c in groups["clusters"]])   # [['c1', 'c3'], ['c2']]: c2 stands alone
+```
+
+Every record needs a unique `id` (or name another field with `id_field=`). Each edge has `a_id`, `b_id`, `decision`, `score`, `evidence` and `decision_id`. `result["backend"]` says which engine ran and why: arche's own below 1,000 records, a Splink recipe above it when one fits. Guide: https://unpatterned-labs.github.io/arche/guides/resolve-a-batch/
+
+## Find an organisation under another name (the encoder)
+
+```python
+from arche.retrieval import models
+print(list(models()))   # ['arche-embed-org-118m-v1']
+```
+
+<!-- docs-test: skip -->
+```python
+from arche.retrieval import TextEncoder
+
+encoder = TextEncoder.from_pretrained("arche-embed-org-118m-v1")   # downloads once, checks the weights digest
+result = arche.reconcile(suppliers, register, entity="legal_entity", retrieve=encoder, retrieve_k=10)
+```
+
+The encoder adds each left record's nearest right records by name to blocking, for names that share no word (a previous name, a trading name, another language). It does not decide. From the shell: `arche models list`, `arche models pull arche-embed-org-118m-v1`. Guide: https://unpatterned-labs.github.io/arche/guides/find-by-another-name/
+
+## Places and their roles in free text
+
+```python
+for m in arche.extract_places("Pick up from 7 Allen Avenue, Ikeja and deliver to Elim Pharmacy, Kanyiri."):
+    print(m.role, "|", m.text, "|", m.cue)
+# origin | 7 Allen Avenue, Ikeja | Pick up from
+# destination | Elim Pharmacy, Kanyiri | deliver to
+```
+
+Roles are `origin`, `destination`, `location`, `via` and `unknown`; `unknown` means the cues were absent or conflicting, and the extractor abstains rather than guesses. `arche.resolve_place_request(text, action=..., sources=[...])` resolves each endpoint against your own sheet of places and returns `verified`, `clarification_required` (with a question), `refused` or `missing`. Guides: https://unpatterned-labs.github.io/arche/how-it-works/places/ and https://unpatterned-labs.github.io/arche/guides/resolve-a-delivery-address/
+
+## Time expressions
+
+```python
+from datetime import datetime
+from arche.time import extract_times
+
+for m in extract_times("Pay by Friday 5pm; the next review is in two weeks.",
+                       anchor=datetime(2026, 11, 25, 9, 0)):
+    print(m.text, "|", m.type, m.value, m.mod)
+# by Friday 5pm | datetime 2026-11-27T17:00 ON_OR_BEFORE
+# in two weeks | date 2026-12-09 None
+```
+
+Each `TimeMention` has `text`, `span`, `type` (`date`, `time`, `datetime`, `duration`, `set`, `range`), a TIMEX3-style `value`, `start` and `end` (end exclusive), `mod` (`ON_OR_BEFORE`, `AFTER`, `APPROX`, ...), `ambiguous`, `alternatives`, `offset` and `cue`. English, Swahili (`saa mbili asubuhi` is 08:00), Nigerian English (`next tomorrow`), Yoruba and Hausa day words.
+
+## Adding a language model to places or time
+
+```python
+import json
+
+def my_model(messages):            # any callable: chat messages in, the model's text out
+    return json.dumps([])          # a real model returns proposals in the closed form the prompt describes
+
+found = extract_times("See you tonight around eight.", anchor=datetime(2026, 11, 27, 10, 0), propose=my_model)
+print([m.text for m in found], found.proposal.violations)   # ['tonight'] []
+```
+
+`propose` also takes an `arche.llm.LLMConfig(provider=..., model=...)`. For time, the model never writes a date: it points at the span, its numbers and its cue words, and the rules compute the date. For places, a proposed role is kept only when its cue is in the text, next to the place, and mapped to that role by the cue pack. `found.proposal` lists every dropped (`violations`) and weakened (`downgrades`) proposal, and `found.proposal.pins()` the model and prompt digest.
+
+## Keep, explain and replay decisions
+
+```python
+ledger = arche.attach("duckdb:///:memory:")     # or duckdb:///decisions.duckdb to keep them
+r = arche.compare({"name": "Brindle Foods Ltd"}, {"name": "BRINDLE FOODS LIMITED"},
+                  entity="organisation", store=ledger)
+why = ledger.explain(r.decision_id)             # supporting, refuting, missing, shared, gate
+print(ledger.replay(r.decision_id).reproduced)  # True
+```
+
+`ledger.entities()`, `ledger.path(a, b)`, `ledger.cases()` (pairs still at review) and `ledger.resolve(record, entity_type=...)` read what the decisions have built. Guide: https://unpatterned-labs.github.io/arche/guides/keep-and-replay/
+
+## Command line, HTTP and MCP
+
+- `arche compare a.csv b.csv --entity organisation`, `arche redact FILE --jurisdiction NG`, `arche explain ID`, `arche replay ID`, `arche models list`. Reference: https://unpatterned-labs.github.io/arche/reference/cli/
+- `arche serve`: a local HTTP service for the same verbs. Reference: https://unpatterned-labs.github.io/arche/reference/http-api/
+- `arche mcp`: an MCP server (needs `arche-core[mcp]`) whose tools return offsets and field names, never values. Reference: https://unpatterned-labs.github.io/arche/reference/mcp-tools/
+
+## Docs
+
+- [Five minutes](https://unpatterned-labs.github.io/arche/get-started/five-minutes/): the first run
+- [Python API](https://unpatterned-labs.github.io/arche/reference/python-api/): every public name, signature and return shape
+- [The decision](https://unpatterned-labs.github.io/arche/how-it-works/the-decision/): every field on a receipt
+- [Evidence, gates and distinctiveness](https://unpatterned-labs.github.io/arche/how-it-works/evidence/): why a pair scored what it did
+- [How arche improves a match](https://unpatterned-labs.github.io/arche/how-it-works/improving-a-match/): each step, its baseline, and where it stands
+- [Extras](https://unpatterned-labs.github.io/arche/reference/extras/): which install unlocks which name
+- [Benchmarks](https://unpatterned-labs.github.io/arche/reference/benchmarks/): what was measured, and how
+
+## Optional
+
+- [Resolve documents](https://unpatterned-labs.github.io/arche/guides/resolve-documents/): PDFs and text files in, linked records out
+- [Extract to your schema](https://unpatterned-labs.github.io/arche/guides/extract-to-your-schema/): one declaration for extraction and matching
+- [Review a queue](https://unpatterned-labs.github.io/arche/guides/review-a-queue/): the review band in arche Studio
+- [Attestation](https://unpatterned-labs.github.io/arche/how-it-works/attestation/): signed answers
+- [Changelog](https://github.com/unpatterned-labs/arche/blob/main/packages/arche-core/CHANGELOG.md)

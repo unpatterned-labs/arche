@@ -1,0 +1,5 @@
+_book/
+_freeze/
+/.quarto/
+*.duckdb
+**/*.quarto_ipynb

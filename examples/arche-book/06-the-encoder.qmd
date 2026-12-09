@@ -1,0 +1,104 @@
+# Find a company under another name
+
+`reconcile` only compares pairs that its blocking proposes, and blocking proposes pairs that
+share a name word, an id or a location. A company that renamed itself, trades under another name,
+or is written in another language may share no word with its register entry, so no comparator
+ever sees the pair. arche's organisation encoder fixes that one step. It proposes candidates. It
+does not decide.
+
+## The models arche publishes
+
+arche keeps a registry of its models, with the Hub repository, the pinned revision and the
+digest of the weights. Reading it needs no download.
+
+```{python}
+from arche.retrieval import model_info, models
+
+print(list(models()))
+info = model_info("arche-embed-org-118m-v1")
+print(info["repo"], info["revision"][:7], info["size_mb"], "MB", info["licence"])
+print(info["results"]["recall_at_10_outside_africa"])
+```
+
+On names it never saw, the right organisation is among its first 10 candidates 77.5% of the time
+outside Africa, against 67.5% for character TF-IDF. The same registry is on the command line:
+
+```{python}
+from arche.cli import main
+
+main(["models", "list"])
+```
+
+From a shell that is `arche models list`, and `arche models pull arche-embed-org-118m-v1`
+downloads it ahead of time.
+
+## The baseline, offline
+
+Character TF-IDF is the classical way to find near names, and arche ships it as `CharNgramIndex`.
+It needs no model:
+
+```{python}
+import csv
+
+from arche.retrieval import CharNgramIndex
+
+with open("data/register.csv", newline="", encoding="utf-8") as f:
+    register = list(csv.DictReader(f))
+
+index = CharNgramIndex([r["name"] for r in register])
+for name in ("Oduya Surgicals", "Pemba Cold Chain"):
+    print(name, "->", [(register[i]["id"], round(score, 3)) for i, score in index.search(name, k=3)])
+```
+
+It finds *Oduya Surgicals* by its letters. For *Pemba Cold Chain* the best it can offer is a weak
+0.214 against Greenfield, and it never proposes MAKENI FREIGHT: correctly, since they are
+different companies at one address. A name that shares neither words nor letters with its other
+name is where the encoder earns its place.
+
+## The encoder
+
+This cell downloads the model (471 MB) from the Hugging Face Hub on first use and checks its
+weights against the digest above, so it is not run when this book is built. It needs
+`pip install "arche-core[detect]"`.
+
+```{python}
+#| eval: false
+import arche
+from arche.retrieval import TextEncoder
+
+with open("data/suppliers.csv", newline="", encoding="utf-8") as f:
+    suppliers = list(csv.DictReader(f))
+
+encoder = TextEncoder.from_pretrained("arche-embed-org-118m-v1")
+result = arche.reconcile(suppliers, register, entity="legal_entity", retrieve=encoder, retrieve_k=10)
+print(result["blocking"]["strategies"]["retrieved"], "pairs added by the encoder")
+for e in result["matches"]:
+    print(e["a_id"], e["b_id"], e["decision"], e["score"], e.get("candidate"))
+```
+
+Run with the model at revision `bc760ae`, it prints:
+
+```text
+38 pairs added by the encoder
+s01 c101 match 1.0 None
+s04 c104 match 1.0 None
+s07 c107 match 1.0 None
+s07 c108 match 1.0 None
+s06 c106 review 0.8248 None
+s02 c102 review 0.7724 None
+s03 c103 review 0.6782 None
+```
+
+These are the same seven decisions `reconcile` makes without the encoder. The 38 extra pairs
+were compared and every one fell below review. On this data the encoder changes what is
+compared, not what is decided.
+
+The encoder adds each supplier's 10 nearest register names to what blocking found. The
+comparators and the gate still decide every pair. An edge only the encoder proposed carries
+`candidate` (the route and the cosine), and the cosine never enters the score.
+
+That limits what the encoder can do. On renamed UK companies it put more right answers among the
+candidates (+2.6 points of recall over TF-IDF), but end-to-end matching did not improve: the
+comparators decide on how alike the names are, and a changed name is not alike. Those pairs
+belong in review, where a person, or evidence a name cannot carry (the name history, the
+registered address, ownership), can settle them.

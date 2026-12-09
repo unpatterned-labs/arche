@@ -203,6 +203,12 @@ class TestOutputContract:
         assert d["cue"] in load_role_pack().vocabulary()
         assert d["components_present"]  # names only
 
+    def test_the_default_dict_is_the_masked_one(self):
+        m = _one("Deliver to 25 Zik Avenue, Enugu.", "destination")
+        assert m.to_dict() == m.to_dict(reveal=False)
+        assert "25 Zik Avenue" not in str(m.to_dict())
+        assert m.to_dict(reveal=True)["text"] == m.text
+
     def test_unicode_spans(self):
         mentions = extract_places("Tunasafiri kwenda Dodoma kesho.")
         assert [(m.role, m.text) for m in mentions] == [("destination", "Dodoma")]

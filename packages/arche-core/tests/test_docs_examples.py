@@ -80,6 +80,11 @@ def _published_pages() -> list[Path]:
             continue
         if _BLOCK.search(p.read_text(encoding="utf-8")):
             out.append(p)
+    # llms.txt is markdown for agents, served at the site root. Its examples
+    # are the ones an agent copies first, so they run like any page's.
+    llms = DOCS / "llms.txt"
+    if llms.is_file() and _BLOCK.search(llms.read_text(encoding="utf-8")):
+        out.append(llms)
     return out
 
 

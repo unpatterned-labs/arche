@@ -135,7 +135,8 @@ class TestOutputShape:
         assert "text" not in d and "components" not in d
         assert "postal_code" in d["components_present"]
         assert d["cue"] == "bill to"
-        full = m.to_dict()
+        assert m.to_dict() == d  # value-free unless asked
+        full = m.to_dict(reveal=True)
         assert full["text"] == m.text and full["cue"] == "Bill To"
 
 

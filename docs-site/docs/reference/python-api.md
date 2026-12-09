@@ -2,6 +2,8 @@
 
 Every public name in `arche`, grouped by what you do with it: the signature as it is in the source, one sentence, what comes back, and the guide that shows it in use. At the end of this page you know which name answers which question and where its full walkthrough is.
 
+This page is the overview. Every parameter, return value, exception and example, generated from the docstrings, is in the [API reference](api/index.md).
+
 This page and `arche.__all__` are the same list, and a test holds them together, so the recommended surface and the documented surface cannot drift apart. **arche is pre-1.0, so that is not yet a written compatibility guarantee.** These names are the ones under test and the ones to build on; a change to any of them would be a minor-version event with a changelog entry naming what moved and why, and there is no plan for one. Anything importable but absent from this page is internal. The guarantee arrives with 1.0, which waits on people actually depending on this rather than on a date.
 
 ```python
@@ -12,7 +14,7 @@ print(sorted(arche.describe()["verbs"]))
 ```
 
 ```text
-0.9.0
+0.13.0
 ['compare', 'dedupe', 'find', 'reconcile']
 ```
 

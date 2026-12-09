@@ -80,11 +80,58 @@ class TextEncoder:
     def from_pretrained(cls, name: str, *, download: bool = True, **kwargs: Any) -> TextEncoder:
         """Load a model arche publishes, by name, with the settings it was trained with.
 
-        ``TextEncoder.from_pretrained("arche-embed-org-118m-v1")`` finds the files
-        (``ARCHE_MODEL_DIR``, ``~/.cache/arche/models``, then the Hub at the pinned
-        revision), refuses them if they are not the listed weights, and sets the
-        prefix and max length the model needs. ``batch_size``, ``device`` and
-        ``threads`` pass through; they change speed, not vectors.
+        Parameters
+        ----------
+        name : str
+            A name from :func:`arche.retrieval.models`, such as
+            ``"arche-embed-org-118m-v1"``.
+        download : bool, default True
+            Fetch the files from the Hugging Face Hub, at the revision the
+            registry pins, when they are not on this machine. With ``False``
+            a missing model raises instead.
+        **kwargs
+            ``batch_size``, ``device`` and ``threads`` pass through to
+            :class:`TextEncoder`; they change speed, not vectors.
+
+        Returns
+        -------
+        TextEncoder
+            The encoder, with ``name`` set and the model's own prefix and
+            maximum length.
+
+        Raises
+        ------
+        KeyError
+            ``name`` is not in the registry; the message lists the names that are.
+        ValueError
+            ``prefix`` or ``max_length`` was passed (either would change the
+            vectors), or the files found do not digest to the listed weights.
+        FileNotFoundError
+            The model is not on this machine and ``download`` is false, or it
+            is not published yet.
+
+        See Also
+        --------
+        arche.retrieval.models : every model arche publishes.
+        arche.retrieval.model_path : where the files are, checked.
+
+        Notes
+        -----
+        The files are looked for in ``ARCHE_MODEL_DIR/<name>``, then
+        ``~/.cache/arche/models/<name>``, then the Hub cache. The model is
+        about 470 MB and needs ``arche-core[detect]`` (torch and
+        transformers).
+
+        Examples
+        --------
+        >>> from arche.retrieval import TextEncoder
+        >>> encoder = TextEncoder.from_pretrained("arche-embed-org-118m-v1")  # doctest: +SKIP
+        >>> encoder.encode(["Brindle Foods Ltd"]).shape  # doctest: +SKIP
+        (1, 384)
+        >>> TextEncoder.from_pretrained("arche-embed-org-118m-v1", prefix="")
+        Traceback (most recent call last):
+        ...
+        ValueError: arche-embed-org-118m-v1 fixes ['prefix']; a different value would ...
         """
         from arche.retrieval._registry import model_info, model_path
 

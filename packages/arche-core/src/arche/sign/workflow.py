@@ -235,13 +235,15 @@ class VerifyExtractWorkflow:
 
     Examples
     --------
-    >>> from arche.sign import VerifyExtractWorkflow
-    >>> wf = VerifyExtractWorkflow()
-    >>> r = wf.process(signed_jws_string)
+    >>> from arche.sign import SignWorkflow, VerifyExtractWorkflow, generate_keypair
+    >>> kp = generate_keypair()
+    >>> signed = SignWorkflow(jurisdiction="NG", statute="NDPA-2023",
+    ...                       tokenize_salt="org_a").sign("Adesola Okonkwo, NIN 12345678901.", kp)
+    >>> r = VerifyExtractWorkflow(public_key=kp.public_key).process(signed)
     >>> r.signature_valid
     True
     >>> r.redacted_text
-    'Adesola Okonkwo, NIN [NIN].'
+    'NAME_... NAME_..., NIN [NIN].'
     """
 
     def __init__(

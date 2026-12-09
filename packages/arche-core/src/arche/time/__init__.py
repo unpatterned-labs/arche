@@ -28,6 +28,6 @@ words are read with their tone marks, or without them when ``language`` says
 the text is Yoruba (``yo``) or Hausa (``ha``): bare ``Ola`` is also a name.
 """
 
-from arche.time._extract import TimeMention, extract_times
+from arche.time._extract import TimeMention, TimeMentions, extract_times
 
-__all__ = ["TimeMention", "extract_times"]
+__all__ = ["TimeMention", "TimeMentions", "extract_times"]

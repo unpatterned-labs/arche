@@ -1,0 +1,44 @@
+# Preface {.unnumbered}
+
+Tamu Cold Chain is an invented medical-supply distributor. It moves vaccines, gloves and
+diagnostic kits between warehouses and clinics in Lagos and Nairobi. Every name, address, phone
+number and email in this book is made up.
+
+Like most distributors, Tamu has data in several places, none of them clean:
+
+- a **supplier list** typed in by its buyers, and a **company register** to check it against;
+- a **clinic list** with the same clinic entered more than once;
+- **delivery messages** from customers and drivers, in English, Nigerian English and Swahili;
+- **call notes** with customers' names, phones and emails in them.
+
+Each chapter takes one of these and shows what arche does with it. You will:
+
+1. mask the personal data in the notes under the right statute, before anything else touches them;
+2. read the places in a delivery message, with the role each plays (pick up here, deliver there)
+   and the landmark it hangs on;
+3. read the times in the same messages, and see what arche does when a time is ambiguous, and
+   when a language model is asked to help;
+4. match the supplier list against the register, collapse the clinic list, and see why `review`
+   is not `match`;
+5. look at the organisation encoder that finds a company under another name;
+6. keep every decision in a ledger, explain it and make it again.
+
+The last chapter lists what arche does not do yet. Read it before relying on anything here.
+
+## Install
+
+```bash
+pip install arche-core
+```
+
+Everything in this book runs on that install, offline, except one cell in the encoder chapter that
+downloads a model and is marked as not run. The code was run against arche-core 0.13.0:
+
+```{python}
+import arche
+
+print(arche.__version__)
+```
+
+Each chapter is a separate session: it loads what it needs from `data/` and does not depend on an
+earlier chapter having run.

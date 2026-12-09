@@ -1,0 +1,127 @@
+# Match the suppliers, collapse the clinics
+
+Tamu's buyers want to know which register entry each supplier is, and which clinics on the list
+are the same clinic. arche has four verbs for this: `compare` (two records), `reconcile` (two
+lists), `find` (one record against a list) and `dedupe` (one list against itself).
+
+```{python}
+import csv
+
+import arche
+
+def read_csv(name):
+    with open(f"data/{name}", newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+suppliers, register, clinics = read_csv("suppliers.csv"), read_csv("register.csv"), read_csv("clinics.csv")
+```
+
+## What arche can be asked
+
+Records are plain dicts with your own field names. The `entity` you pass picks a pack: which
+fields it reads, and how each is compared. `describe` says so, as data.
+
+```{python}
+print(sorted(arche.describe()["entities"]))
+print(arche.describe("legal_entity")["packs"]["legal_entity"]["field_names"])
+```
+
+## Two records
+
+```{python}
+r = arche.compare(suppliers[0], register[0], entity="legal_entity")
+print(r.identity, r.action, r.score)
+print(r.explanation)
+print(r.factors)
+```
+
+A receipt has a belief (`identity`: `same_entity`, `review` or `different`), a recommendation
+(`action`: `merge`, `hold` or `no_op`), the evidence per field, and a `decision_id`. Branch on
+`identity` and `action`, never on `score`: scores are calibration and move between releases.
+
+## The pack matters
+
+`Kettle Lane Dairy` and `KETTLE LANE CREAMERY LIMITED` share an address and two of three words.
+`legal_entity` is the pack for a company register, where an address is often a registered office
+that many firms share. In it, a shared address supports a match, and a name that differs in a
+distinctive word holds the pair back. The general `organisation` pack has no such rule.
+
+```{python}
+for entity in ("organisation", "legal_entity"):
+    r = arche.compare(suppliers[1], register[1], entity=entity)
+    print(f"{entity:13}", r.identity, r.action, r.score)
+```
+
+Same score, different decision. A dairy and a creamery at one address may be one business that
+renamed itself, or two. `legal_entity` holds the pair for a person. The rest of this chapter uses
+it for the register.
+
+## Two lists
+
+```{python}
+result = arche.reconcile(suppliers, register, entity="legal_entity")
+for e in result["matches"]:
+    print(e["a_id"], e["b_id"], e["decision"], e["score"])
+print(result["count"], "edges;", result["blocking"]["candidate_pairs"], "pairs compared")
+```
+
+Three things to read here.
+
+- **`review` is not `match`.** Kettle Lane, Oduya and Greenfield are held: the names share words
+  but differ in ones that tell businesses apart (*Surgicals* and *Surgical Supplies*, *Gloves*
+  and *Surgical Gloves*). A person, or more evidence such as a registration number, settles them.
+- **Absence is not a verdict.** Pemba Cold Chain has no edge. It shares an address with
+  MAKENI FREIGHT, but no name word, so the pair was never proposed. That is right here; for a
+  company that changed its name entirely, it is the gap the encoder chapter is about.
+- **Adeyemi Pharma matches two register entries.** The register filed one company twice.
+
+`result["backend"]` says which engine ran, and why:
+
+```{python}
+print(result["backend"])
+```
+
+## One record against a list
+
+`find` answers *which of these is this one?* with `found`, `ambiguous` or `not_found`.
+
+```{python}
+for s in suppliers:
+    f = arche.find(s, register, entity="legal_entity")
+    print(s["id"], f["verdict"], "|", f["reason"])
+```
+
+`ambiguous` is not a match: Adeyemi Pharma fits both register entries equally, and arche says so
+rather than pick one. `not_found` is not *different* either: Kettle Lane had a candidate, held at
+review, which is in `candidates`:
+
+```{python}
+f = arche.find(suppliers[1], register, entity="legal_entity")
+print([(c["b_id"], c["decision"], c["score"]) for c in f["candidates"]])
+```
+
+## One list against itself
+
+`dedupe` collapses the clinic list into clusters. Clinics are places with a building, so the
+`health_facility` pack fits:
+
+```{python}
+groups = arche.dedupe(clinics, entity="health_facility")
+for e in groups["matches"]:
+    print(e["a_id"], e["b_id"], e["decision"], e["score"])
+print([c["members"] for c in groups["clusters"]])
+```
+
+St Brigid and Saint Brigid are one clinic, and so are the two spellings of Mama Ngina Health
+Centre. The children's clinic and the eye clinic in one building are held at review, not merged.
+Clusters are built from `match` edges only, so a review pair never joins two clusters.
+
+Try the same list under the general `organisation` pack, which leans on the shared address:
+
+```{python}
+loose = arche.dedupe(clinics, entity="organisation")
+print([c["members"] for c in loose["clusters"]])
+```
+
+It merges the children's clinic and the eye clinic. Choosing the pack is choosing what counts as
+evidence, and it is the first thing to check when a result looks wrong.

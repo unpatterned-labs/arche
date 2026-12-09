@@ -114,7 +114,7 @@ arche.place_roles@v1:sha256:52ff7520cad60a44
 {'role': 'origin', 'start': 24, 'end': 53, 'cue': 'from', 'cue_start': 19, 'cue_end': 23, 'cue_rule': 'from_origin', 'confidence': 0.95, 'evidence': ['span:parsed', 'cue:adjacent'], 'jurisdiction': 'NG', 'jurisdiction_confidence': 0.85, 'has_address': True, 'components_present': ['city', 'country', 'neighborhood', 'street', 'street_number']}
 ```
 
-`to_dict(reveal=False)` is the shape to hand across a trust boundary: offsets, the role, the cue and rule, the confidence, and the names of the components present, never the address text or a component value. The caller already holds the text and can slice the offsets itself. `to_dict()` with no argument reveals everything, so pass `reveal=False` explicitly when the output leaves your process. `pack.vocabulary()` is the closed set of phrases a cue can be reported as, for when a caller's output has to be constrained to a fixed vocabulary.
+`to_dict(reveal=False)` is the shape to hand across a trust boundary: offsets, the role, the cue and rule, the confidence, and the names of the components present, never the address text or a component value. The caller already holds the text and can slice the offsets itself. `to_dict()` gives this form by default; pass `reveal=True` for the place text, the cue as written and the component values, and only while the output stays with whoever holds the text. `pack.vocabulary()` is the closed set of phrases a cue can be reported as, for when a caller's output has to be constrained to a fixed vocabulary.
 
 ## Grading any extractor
 

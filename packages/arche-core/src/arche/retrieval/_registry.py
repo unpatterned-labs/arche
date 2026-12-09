@@ -40,12 +40,59 @@ def _registry() -> dict[str, dict[str, Any]]:
 
 
 def models() -> dict[str, dict[str, Any]]:
-    """Every model arche knows by name, with its card summary and pins."""
+    """Every model arche publishes, by name, with its summary and pins.
+
+    Returns
+    -------
+    dict of str to dict
+        One entry per model. Each holds ``task``, ``summary``, ``base``,
+        ``repo`` and ``revision`` (where it is published, pinned), ``weights``
+        (the digest the files must match), ``prefix``, ``pooling``,
+        ``max_length``, ``dimensions``, ``size_mb``, ``licence``,
+        ``training_data`` and ``results``. The dicts are copies; changing
+        them changes nothing.
+
+    See Also
+    --------
+    model_info : one entry.
+    TextEncoder.from_pretrained : load a model by name.
+
+    Examples
+    --------
+    >>> from arche.retrieval import models
+    >>> list(models())
+    ['arche-embed-org-118m-v1']
+    >>> models()["arche-embed-org-118m-v1"]["licence"]
+    'Apache-2.0'
+    """
     return {name: dict(info) for name, info in _registry().items()}
 
 
 def model_info(name: str) -> dict[str, Any]:
-    """One model's registry entry. ``KeyError`` lists the names that exist."""
+    """One model's registry entry.
+
+    Parameters
+    ----------
+    name : str
+        The model's name, as :func:`models` lists it.
+
+    Returns
+    -------
+    dict
+        A copy of the entry; see :func:`models` for its keys.
+
+    Raises
+    ------
+    KeyError
+        No model has that name. The message lists the names that exist.
+
+    Examples
+    --------
+    >>> from arche.retrieval import model_info
+    >>> info = model_info("arche-embed-org-118m-v1")
+    >>> info["repo"], info["revision"][:7], info["dimensions"]
+    ('unpatterned-labs/arche-embed-org-118m-v1', 'bc760ae', 384)
+    """
     try:
         return dict(_registry()[name])
     except KeyError:
@@ -63,11 +110,47 @@ def _local(name: str) -> Path | None:
 
 
 def model_path(name: str, *, download: bool = True) -> Path:
-    """A local folder holding ``name``'s files, checked against the registry.
+    """A local folder holding a model's files, checked against the registry.
 
-    Downloads from the Hub only when the registry lists a repo and revision and
-    ``download`` is true. Raises ``ValueError`` when the files found do not
-    digest to the listed weights: a different model under the same name.
+    Parameters
+    ----------
+    name : str
+        The model's name, as :func:`models` lists it.
+    download : bool, default True
+        Fetch the files from the Hugging Face Hub at the pinned revision when
+        they are not on this machine. Needs ``huggingface_hub``.
+
+    Returns
+    -------
+    pathlib.Path
+        The folder. Its weights digest to the value the registry lists.
+
+    Raises
+    ------
+    KeyError
+        No model has that name.
+    FileNotFoundError
+        The files are not on this machine and ``download`` is false, or the
+        model has no published repo and revision yet.
+    ValueError
+        The files found do not digest to the listed weights: a different
+        model under the same name.
+
+    See Also
+    --------
+    TextEncoder.from_pretrained : load the model from this folder.
+
+    Notes
+    -----
+    Looked for, in order: ``ARCHE_MODEL_DIR/<name>``,
+    ``~/.cache/arche/models/<name>``, then the Hub. ``arche models pull
+    <name>`` does the same from the shell.
+
+    Examples
+    --------
+    >>> from arche.retrieval import model_path
+    >>> model_path("arche-embed-org-118m-v1")  # doctest: +SKIP
+    PosixPath('.../models--unpatterned-labs--arche-embed-org-118m-v1/snapshots/bc760ae...')
     """
     from arche.retrieval._encoder import _WEIGHT_GLOBS, weights_digest
 

@@ -1,0 +1,155 @@
+# Read the times
+
+The same messages say when: *tomorrow by 4pm*, *next tomorrow*, *saa mbili asubuhi kesho*,
+*tonight around eight*. `arche.time` reads each expression and says what date or time it means.
+It is **experimental**: version 2 of its rules was built on a development set and is not yet
+scored on held-out text.
+
+```{python}
+import datetime
+import json
+from pathlib import Path
+
+from arche.time import extract_times
+
+messages = json.loads(Path("data/messages.json").read_text(encoding="utf-8"))
+```
+
+## Every time needs an anchor
+
+"Tomorrow" depends on when the message was written. That is the `anchor`. Each of Tamu's
+messages carries it in `sent`.
+
+```{python}
+for m in messages:
+    anchor = datetime.datetime.fromisoformat(m["sent"])
+    for t in extract_times(m["text"], anchor=anchor):
+        print(m["id"], "|", t.text, "|", t.type, t.value, "|", t.mod, "| ambiguous:", t.ambiguous)
+```
+
+Read down the list:
+
+- `tomorrow by 4pm` is a deadline: `mod` is `ON_OR_BEFORE`, not a delivery slot at 16:00 sharp.
+- `next tomorrow` is Nigerian English for the day after tomorrow, 29 November.
+- `saa mbili asubuhi kesho` is Swahili time, which counts the hours from sunrise: *saa mbili*,
+  the second hour, is 08:00, not 02:00.
+- `tonight` is read; `around eight` is not. The rules found the part of the day and missed the
+  clock. Hold on to that one: it comes back at the end of the chapter.
+- `by 6` is ambiguous: morning or evening.
+
+Without an anchor, arche does not guess today's date. It keeps the offset and gives no date:
+
+```{python}
+for t in extract_times("Deliver tomorrow by 4pm."):
+    print(t.text, "|", t.value, t.offset, t.start)
+```
+
+## Ambiguity is said, not hidden
+
+An ambiguous time comes back with every reading in `alternatives`, the more likely first. For
+`by 6`, written at 10:00, six in the morning has already passed, so the evening comes first.
+
+```{python}
+anchor = datetime.datetime(2026, 11, 27, 10, 0)
+t = extract_times("Send it to 12 Awolowo Way by 6.", anchor=anchor)[0]
+print(t.value, t.ambiguous)
+for start, end in t.alternatives:
+    print("   ", start, "to", end)
+```
+
+A numeric date is ambiguous too: `3/12/2026` is 3 December in Lagos and March 12 in the United
+States. `jurisdiction="US"` changes which reading comes first; both are kept either way.
+
+```{python}
+for j in (None, "US"):
+    t = extract_times("The invoice is dated 3/12/2026.", anchor=anchor, jurisdiction=j)[0]
+    print(j, "|", t.value, [a[0] for a in t.alternatives])
+```
+
+## Ranges, repeats, durations, and dates with no date
+
+```{python}
+for t in extract_times("Open Monday to Friday 8-5, closed every Sunday, for two weeks.", anchor=anchor):
+    print(t.text, "|", t.type, t.value)
+```
+
+A period counted from an event the text gives no date for keeps its offset and names the event:
+
+```{python}
+t = extract_times("Pay within 30 days after invoice.", anchor=anchor)[0]
+print(t.text, "|", t.value, t.offset, t.relative_to)
+```
+
+## Asking a language model, without letting it write a date
+
+The rules missed *around eight* in `m4`. `propose=` lets a language model look at what the rules
+left. The model never writes a date. It points at the text: the span, the numbers in it, and the
+words that set the part of the day (*tonight*) or make it approximate or a deadline (*around*,
+*by*). The rules check each of those against the text, read the cue words with their own tables,
+and compute the date from the anchor.
+
+`propose` takes any function from chat messages to the model's reply, or an
+`arche.llm.LLMConfig` for OpenAI, Anthropic, Ollama or LiteLLM. Here a stub stands in for the
+model, so the chapter runs offline and gives the same answer every time:
+
+```{python}
+text = "Driver will see you tonight around eight."
+
+def a_careful_model(chat):
+    return json.dumps([{
+        "text": "tonight around eight",
+        "day": {"days_from_anchor": 0},
+        "clock": {"hour": 8, "minute": 0},
+        "part_cue": "tonight",
+        "mark_cue": "around",
+    }])
+
+found = extract_times(text, anchor=anchor, propose=a_careful_model)
+for t in found:
+    print(t.text, "|", t.value, t.mod, "| confidence", t.confidence, "| cue:", t.cue)
+```
+
+The model said *hour 8* and pointed at *tonight*; the rules turned that into 20:00 on the anchor's
+day, and *around* into `APPROX`. The rules' own `tonight` was completed, not replaced by a guess.
+A model reading carries a lower confidence than a rule reading.
+
+What the model was shown: the rules' findings and the text, and not the anchor, because it is
+not asked to compute a date.
+
+```{python}
+from arche.llm.temporal import build_times_messages
+
+chat = build_times_messages(text, extract_times(text, anchor=anchor))
+print(chat[1]["content"])
+```
+
+Now a careless model. It writes 20 where the text says *eight*, invents an expression that is
+not in the text, and claims *evening* where no word says so:
+
+```{python}
+def a_careless_model(chat):
+    return json.dumps([
+        {"text": "tonight around eight", "day": {"days_from_anchor": 0}, "clock": {"hour": 20}},
+        {"text": "at 9 tomorrow", "clock": {"hour": 9}},
+        {"text": "around eight", "clock": {"hour": 8}, "part_cue": "evening"},
+    ])
+
+found = extract_times(text, anchor=anchor, propose=a_careless_model)
+for t in found:
+    print(t.text, "|", t.value, "| ambiguous:", t.ambiguous)
+print()
+for line in found.proposal.violations + found.proposal.downgrades:
+    print(line)
+```
+
+The first two proposals are dropped. The third is kept without its *evening*, so *around eight*
+keeps both readings, 20:00 tonight and 08:00 tomorrow, exactly as the rules would leave a clock
+time with no word for the part of the day. The worst a model can do here is propose less than
+it could.
+
+`found.proposal.pins()` records the model and the digest of the exact prompt, and says plainly
+that the proposal step is not reproducible (the checking step is):
+
+```{python}
+print(found.proposal.pins())
+```

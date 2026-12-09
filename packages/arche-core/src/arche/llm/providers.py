@@ -92,6 +92,7 @@ def _complete_openai(config: LLMConfig, messages: list[dict[str, str]]) -> str:
         temperature=config.temperature,
         max_tokens=config.max_tokens,
         response_format={"type": "json_object"},
+        **_seed(config),
         **config.extra,
     )
     return response.choices[0].message.content
@@ -130,19 +131,83 @@ def _complete_anthropic(config: LLMConfig, messages: list[dict[str, str]]) -> st
     return response.content[0].text
 
 
-def _complete_ollama(config: LLMConfig, messages: list[dict[str, str]]) -> str:
-    """Ollama local model completion.  No extra dependencies -- uses urllib."""
-    import urllib.request
+def _unwrap_list(value: object) -> object:
+    """A JSON array from a model asked for one, as JSON-object modes return it.
 
-    base = config.base_url or "http://localhost:11434"
-    url = f"{base}/api/chat"
-    payload = json.dumps({
+    JSON mode in OpenAI, LiteLLM and Ollama makes a model answer with an object,
+    so a prompt that asks for an array often gets ``{"times": [...]}``. One
+    proposal on its own (an object with ``"text"``) becomes a list of one.
+
+    >>> _unwrap_list({"times": [{"text": "5pm"}]})
+    [{'text': '5pm'}]
+    >>> _unwrap_list({"text": "5pm"})
+    [{'text': '5pm'}]
+    >>> _unwrap_list({})
+    []
+    """
+    if not isinstance(value, dict):
+        return value
+    if "text" in value:
+        return [value]
+    lists = [v for v in value.values() if isinstance(v, list)]
+    if len(value) == 1 and len(lists) == 1:
+        return lists[0]
+    if not value:
+        return []
+    return [value]
+
+
+def _seed(config: LLMConfig) -> dict[str, int]:
+    return {} if config.seed is None else {"seed": config.seed}
+
+
+def ollama_base_url(config: LLMConfig) -> str:
+    """Where to reach Ollama: ``base_url``, else ``OLLAMA_HOST``, else localhost.
+
+    ``OLLAMA_HOST`` is the variable Ollama's own client reads. It may be a bare
+    ``host:port``, and a server bound to ``0.0.0.0`` is reached on 127.0.0.1.
+
+    >>> from arche.llm import LLMConfig
+    >>> ollama_base_url(LLMConfig(provider="ollama", base_url="http://gpu-box:11434/"))
+    'http://gpu-box:11434'
+    """
+    import os
+
+    raw = config.base_url or os.environ.get("OLLAMA_HOST") or "http://localhost:11434"
+    raw = raw.strip().rstrip("/")
+    if "://" not in raw:
+        raw = "http://" + raw
+    scheme, rest = raw.split("://", 1)
+    host, sep, port = rest.partition(":")
+    if host in ("0.0.0.0", ""):
+        host = "127.0.0.1"
+    if not sep and scheme == "http" and "/" not in rest:
+        port, sep = "11434", ":"  # Ollama's port; https behind a proxy keeps 443
+    return f"{scheme}://{host}{sep}{port}"
+
+
+def _ollama_payload(config: LLMConfig, messages: list[dict[str, str]]) -> dict:
+    extra = dict(config.extra)
+    options = {"temperature": config.temperature, "num_predict": config.max_tokens}
+    options.update(_seed(config))
+    options.update(extra.pop("options", {}) or {})
+    payload = {
         "model": config.model,
         "messages": messages,
         "stream": False,
         "format": "json",
-        "options": {"temperature": config.temperature},
-    }).encode()
+        "options": options,
+    }
+    payload.update(extra)
+    return payload
+
+
+def _complete_ollama(config: LLMConfig, messages: list[dict[str, str]]) -> str:
+    """Ollama local model completion.  No extra dependencies -- uses urllib."""
+    import urllib.request
+
+    url = f"{ollama_base_url(config)}/api/chat"
+    payload = json.dumps(_ollama_payload(config, messages)).encode()
 
     req = urllib.request.Request(
         url, data=payload, headers={"Content-Type": "application/json"},
@@ -176,6 +241,7 @@ def _complete_litellm(config: LLMConfig, messages: list[dict[str, str]]) -> str:
         api_base=config.base_url,
         timeout=config.timeout,
         response_format={"type": "json_object"},
+        **_seed(config),
         **config.extra,
     )
     return response.choices[0].message.content
