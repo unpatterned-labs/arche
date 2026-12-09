@@ -38,12 +38,21 @@ relations:
       - [LTD, PLC]
       - [LTD, CIC]
       - [LTD, UNLIMITED]
+      # ZA: a public company became "SOC Ltd" under the Companies Act 2008, and a
+      # close corporation may convert to a (Pty) Ltd keeping its business.
+      - [LTD, SOC_LTD]
+      - [PTY, CC]
+      - [LTD, CC]  # "(Pty) Ltd" is read as LTD (the parenthesis splits "pty ltd")
   # "Limited" is the suffix a company limited by guarantee also uses, so a
   # record saying only "Ltd" is consistent with one saying "Ltd/Gte".
   compatible:
     value: null  # consistent forms: neutral, like `same`
     pairs:
       - [LTD, LTD_GTE]
+      # ZA and AU: a proprietary company is limited, and writes "(Pty) Ltd",
+      # "Pty Ltd" or "Ltd" for one company. They refuted each other at 0.0
+      # until 8 Dec 2026.
+      - [LTD, PTY]
   # Different kinds of legal person: a partnership is never a company. Listed
   # explicitly even where `default` would give the same answer, so the
   # relation is a stated fact rather than an accident of the default.

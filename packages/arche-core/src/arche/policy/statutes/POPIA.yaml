@@ -101,6 +101,12 @@ policy_mappings:
     tier: high
     statute_reference: "POPIA s.11"
 
+  PII-2-RC:
+    action: retain
+    tier: low
+    statute_reference: "POPIA s.1 (a 'person' includes a juristic person); s.11(1)(f) (legitimate interests)"
+    rationale: "A CIPC company number identifies a juristic person, which POPIA protects. It is a public-register value, so it is retained for business directories, and it is never read as a natural person's identifier."
+
   # ── PII-3 — Contact information ──────────────────────────────────────
   PII-3-PHONE:
     action: tokenize

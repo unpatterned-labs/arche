@@ -107,13 +107,15 @@ def validate_sa_id(value: str) -> ValidationResult:
 def validate_tax_number(value: str) -> ValidationResult:
     """Validate a South African Tax Number.
 
-    Rules:
-    - 10 digits
-    - Issued by SARS (South African Revenue Service)
-    - First digit typically indicates taxpayer type
+    One rule with the detector (``arche.detect.za.ids._validate_za_tax_ref``):
+    10 digits issued by SARS, the first 0, 1, 2, 3 or 9. SARS publishes no
+    check digit, so none is applied. The two rules disagreed until 8 Dec 2026
+    (this one took any ten digits).
     """
+    from arche.detect.za.ids import _validate_za_tax_ref
+
     digits = re.sub(r"[\s\-]+", "", value)
-    if len(digits) != 10 or not digits.isdigit():
+    if not _validate_za_tax_ref(digits)[0]:
         return ValidationResult(False, "TAX_NUMBER", 0.0, {})
 
     return ValidationResult(True, "TAX_NUMBER", 0.80, {

@@ -115,8 +115,14 @@ FROZEN_PAYLOAD = {
 #: before re-freezing: this pair has none of those tokens, and its edge (score,
 #: decision, evidence) is byte-identical.
 #: Old id: xwd:sha256:06472ed706f7fa2f68986a621253f8ad95d6dc33928296d9b2fa05bbd8b0f451
+#: Re-frozen on 2026-12-08, when the legal-form vocabulary gained the South
+#: African forms (SOC Ltd, NPC, CC, Inc) and the compat table gained LTD/PTY,
+#: LTD/SOC_LTD, PTY/CC and LTD/CC, so the `legal_form` pin moved. Checked
+#: before re-freezing: this pair carries none of those forms, and its edge
+#: (score 0.8217, decision, evidence) is byte-identical.
+#: Old id: xwd:sha256:85093f96b026cd11ef4dbd707583834e0ac1849ba59d7f3e35a2965e866a7927
 FROZEN_CROSSWALK_ID = (
-    "xwd:sha256:85093f96b026cd11ef4dbd707583834e0ac1849ba59d7f3e35a2965e866a7927"
+    "xwd:sha256:302d98f738da231c2ce6220b83f59baae6968510918242c1857dca127be491e0"
 )
 
 _ORG_A = {
