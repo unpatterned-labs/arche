@@ -319,15 +319,17 @@ ADDRESS_NORMS = {
 DPA_COMPLIANCE = {
     "law": "Data Protection Act 2012 (Act 843)",
     "regulator": "Data Protection Commission (DPC)",
-    "effective_date": "2012-10-16",
+    # Assent; commencement was by ministerial notice (s.99), and the often
+    # quoted 16 October 2012 is not confirmed in a primary source.
+    "effective_date": "2012-05-10",
     "key_requirements": {
         "consent": "Explicit consent required for processing personal data",
         "lawful_basis": [
             "consent",
             "contract",
             "legal_obligation",
-            "vital_interests",
-            "public_interest",
+            "legitimate_interest_of_data_subject",
+            "public_task",
             "legitimate_interests",
         ],
         "data_subject_rights": [
@@ -338,10 +340,14 @@ DPA_COMPLIANCE = {
             "right_to_prevent_direct_marketing",
         ],
         "cross_border_transfer": (
-            "Transfer restricted unless receiving country has adequate data protection "
-            "or data subject has consented"
+            "Act 843 has no cross-border transfer section; a registration names the "
+            "countries data may go to (s.47(1)(g)), and a processor outside Ghana must "
+            "comply with Ghanaian law (s.30(4))"
         ),
-        "breach_notification": "Notify DPC without undue delay",
+        "breach_notification": (
+            "Notify the DPC and the data subject as soon as reasonably practicable "
+            "after discovery (s.31)"
+        ),
         "registration": "All data controllers and processors must register with the DPC",
     },
     "pii_categories": {

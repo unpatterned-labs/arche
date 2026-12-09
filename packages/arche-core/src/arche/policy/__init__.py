@@ -93,7 +93,9 @@ _NO_STATUTE_REASON: dict[str, str] = {
 # Offered when nothing governs. BASELINE applies category actions with no
 # statutory citation, which is honest about being a floor rather than a law.
 _FALLBACK_STATUTES: tuple[str, ...] = ("BASELINE",)
-_US_ALTERNATIVES: tuple[str, ...] = ("HIPAA-SAFE-HARBOR", "BASELINE")
+#: For health records, HIPAA; for the data whose exposure state breach laws
+#: count, the breach baseline; otherwise the floor.
+_US_ALTERNATIVES: tuple[str, ...] = ("HIPAA-SAFE-HARBOR", "US-STATE-BREACH", "BASELINE")
 
 
 @dataclass(frozen=True)

@@ -47,6 +47,27 @@ def _local_path(model: str) -> Path:
     return Path(snapshot_download(model, allow_patterns=list(_WEIGHT_GLOBS)))
 
 
+def _tokenizer_kwargs() -> dict[str, Any]:
+    """``fix_mistral_regex=False`` on transformers 4.57.x, and nothing elsewhere.
+
+    transformers 4.57.3 to 4.57.x treats any model whose config was saved by
+    one of those versions as a Mistral tokenizer, and warns that its regex is
+    "incorrect" (arche's encoders were saved with 4.57.6). They are not Mistral
+    tokenizers: the organisation encoder is a SentencePiece Unigram with no
+    regex, and asking for the fix (``True``) fails on it. ``False`` says no fix
+    is wanted, which is what the warning asks the caller to decide. Tokens are
+    unchanged either way.
+    """
+    import re
+
+    import transformers
+
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)", transformers.__version__)
+    if m and (4, 57, 2) <= tuple(int(x) for x in m.groups()) < (5, 0, 0):
+        return {"fix_mistral_regex": False}
+    return {}
+
+
 class TextEncoder:
     """``encode(texts) -> (n, d)`` float32, unit rows.
 
@@ -73,7 +94,7 @@ class TextEncoder:
         self.threads = threads
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self._digest = weights_digest(self.path)
-        self.tokenizer = AutoTokenizer.from_pretrained(self.path)
+        self.tokenizer = AutoTokenizer.from_pretrained(self.path, **_tokenizer_kwargs())
         self.model = AutoModel.from_pretrained(self.path).to(self.device).eval()
 
     @classmethod

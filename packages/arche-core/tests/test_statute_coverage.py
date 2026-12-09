@@ -50,11 +50,13 @@ NO_DETECTOR: dict[str, str] = {
     "PII-6-RELIGION": "special category",
     "PII-6-SEXUAL_ORIENTATION": "special category",
     "PII-6-POLITICAL_AFFILIATION": "special category",
+    "PII-6-CRIMINAL_RECORD": "special category",
     # Biometric references are structured data, not text spans.
     "PII-6-BIOMETRIC": "biometric", "PII-7-FINGERPRINT_REF": "biometric",
     "PII-7-FACE_TEMPLATE": "biometric",
     "PII-8-DEVICE_ID": "no device-identifier detector",
     "PII-8-COOKIE": "no cookie detector",
+    "PII-8-LOGIN": "no username detector",
     "PII-8-URL": "no URL detector",
     "PII-5-MPESA_REF": "no mobile-money reference detector",
     "PII-5-MOMO_REF": "no mobile-money reference detector",
