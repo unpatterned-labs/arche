@@ -269,7 +269,7 @@ Which law governs the document, from evidence inside it. This is a tool rather t
   "country": "US", "confidence": 1.0, "abstained": false,
   "statute_id": null, "policy_available": false,
   "policy_reason": "the United States has no omnibus federal privacy statute, so there is no single pack to apply. This is a fact about US law rather than a gap in arche",
-  "policy_alternatives": ["HIPAA-SAFE-HARBOR", "BASELINE"]
+  "policy_alternatives": ["HIPAA-SAFE-HARBOR", "US-STATE-BREACH", "BASELINE"]
 }
 ```
 

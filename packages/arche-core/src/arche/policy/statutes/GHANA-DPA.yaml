@@ -1,104 +1,157 @@
-# Ghana Data Protection Act 2012 (Act 843)
-# Stage 1 scaffold — full review with the Data Protection Commission (DPC)
-# scheduled for the Pan-African PII Taxonomy v1.0 consultation cycle.
+# Ghana Data Protection Act, 2012 (Act 843) — statute pack.
+# Self-reviewed. No review by the Data Protection Commission (DPC).
 #
-# Schema (same across all 4 launch statutes; see NDPA-2023.yaml for the
-# full tier-vs-action explanation):
+# Schema (see NDPA-2023.yaml for the full tier-vs-action explanation):
 #   action — what to DO (mask / tokenize / drop / generalize / audit / retain)
 #   tier   — how SENSITIVE (high / moderate / low; default moderate)
 #
-# Tier assignments below are arche's pre-consultation NIST-800-122-style
-# judgement calls. DPC may adjust them during the v1.0 consultation.
-# See TODOS.md #3.
+# v0.2 (8 Dec 2026): every section number below was checked against the
+# Act's text. v0.1 cited s.20 as "sensitive personal data" (s.20 is consent,
+# justification and objection; special personal data is s.37, defined in
+# s.96), set a 72-hour breach window (s.31 says "as soon as reasonably
+# practicable", with no hours), and cited s.47 for cross-border transfer (the
+# Act has no transfer section; s.47 is registration).
+#
+# Sections used:
+#   s.17  the data protection principles     s.31  notification of security compromises
+#   s.18  lawful processing                  s.32, s.33, s.35  access, correction, deletion
+#   s.19  minimality                         s.37  special personal data (prohibited, with exceptions)
+#   s.20  consent, justification, objection  s.40  direct marketing
+#   s.24  retention of records               s.96  interpretation ("special personal data")
+#   s.28  security measures
+#
+# Special personal data: s.37(1) prohibits processing personal data of a child
+# under parental control, and data on religious or philosophical beliefs,
+# ethnic origin, race, trade union membership, political opinions, health,
+# sexual life or criminal behaviour. The s.96 definition differs (it adds
+# colour, tribal origin and DNA, and omits trade unions and children); this
+# pack treats both lists as special.
+#
+# "Personal data" (s.96) is data about an identifiable individual, so a
+# company's registration number is not personal data under the Act.
+#
+# Text read: the Act as reproduced in the ANU Open Research repository
+# (https://openresearch-repository.anu.edu.au/bitstream/1885/278576/1/GhaData_8.pdf).
+# The DPC's own site was unreachable when this was checked. Confirm against an
+# official copy before relying on a section number.
 
 statute_id: GHANA-DPA
 jurisdiction: GH
-version: v0.1-scaffold
+version: v0.2
 # Completeness/stability is `version`; who vouches for the mappings is
 # `review_status`. Never claim regulator-reviewed without a named reviewer.
 review_status: self-reviewed
-effective_date: 2012-10-16
+# Assent, 10 May 2012. Commencement was left to the Minister by notice (s.99);
+# the often-quoted 16 October 2012 could not be confirmed in a primary source.
+effective_date: 2012-05-10
 authority: Data Protection Commission (DPC)
-breach_notification_window_hours: 72
+# s.31(2): "as soon as reasonably practicable after the discovery", to the
+# Commission and the data subject. No fixed number of hours.
+breach_notification_window_hours: null
+# s.20(1): consent, or necessary for a contract, required by law, to protect a
+# legitimate interest of the data subject, for a public duty, or for the
+# legitimate interest of the controller or a third party.
 lawful_bases:
   - consent
   - performance_of_contract
   - legal_obligation
-  - protection_of_vital_interests
+  - legitimate_interest_of_data_subject
   - performance_of_public_task
   - legitimate_interests
 data_subject_rights:
-  - access
-  - correction
-  - erasure
-  - object
-  - prevent_processing_for_direct_marketing
+  - access                                   # s.32, s.35
+  - correction                               # s.33
+  - erasure                                  # s.33
+  - object                                   # s.20(2)
+  - prevent_processing_for_direct_marketing  # s.40
 
 policy_mappings:
   PII-6-POLITICAL_AFFILIATION:
     action: mask
     tier: high
-    statute_reference: "Ghana DPA s.20 (sensitive personal data)"
+    statute_reference: "Ghana DPA s.37(1)(b) (special personal data; defined in s.96)"
   PII-6-TRADE_UNION:
     action: mask
     tier: high
-    statute_reference: "Ghana DPA s.20 (sensitive personal data)"
+    statute_reference: "Ghana DPA s.37(1)(b) (special personal data)"
   PII-2-MRN:
     action: mask
     tier: high
-    statute_reference: "Ghana DPA s.20 (sensitive personal data)"
+    statute_reference: "Ghana DPA s.37(1)(b) (health is special personal data)"
   PII-2-HEALTH_PLAN_ID:
     action: mask
     tier: high
-    statute_reference: "Ghana DPA s.20 (sensitive personal data)"
+    statute_reference: "Ghana DPA s.37(1)(b) (health is special personal data)"
   PII-8-VEHICLE_ID:
     action: mask
     tier: moderate
-    statute_reference: "Ghana DPA s.18 (conditions for processing)"
+    statute_reference: "Ghana DPA s.18 (lawful processing)"
   PII-8-URL:
     action: mask
     tier: moderate
-    statute_reference: "Ghana DPA s.18 (conditions for processing)"
+    statute_reference: "Ghana DPA s.18 (lawful processing)"
   PII-8-URL_OTHER:
     action: retain
     tier: low
-    statute_reference: "Ghana DPA s.18 (conditions for processing)"
+    statute_reference: "Ghana DPA s.96 (personal data relates to an identifiable individual)"
     rationale: "A URL that names or identifies no one is not personal data; without this entry the pack default masked every link."
   PII-1-DOB:
     action: generalize
     tier: moderate
-    statute_reference: "Ghana Data Protection Act 2012 (Act 843) (minimality principle)"
+    statute_reference: "Ghana DPA s.19 (minimality)"
     rationale: "A date of birth is reduced to its year (the over-89 birth year goes too)."
   PII-1-DATE:
     action: retain
     tier: low
-    statute_reference: "Ghana Data Protection Act 2012 (Act 843)"
+    statute_reference: "Ghana DPA s.96 (personal data relates to an identifiable individual)"
     rationale: "A calendar date on its own is not personal data; without this entry the pack default masked every appointment and invoice date."
   PII-1-AGE:
     action: retain
     tier: low
-    statute_reference: "Ghana Data Protection Act 2012 (Act 843)"
+    statute_reference: "Ghana DPA s.19 (minimality)"
 
   PII-1-NAME:
     action: tokenize
     tier: moderate
-    statute_reference: "Ghana DPA s.18 (conditions for processing)"
+    statute_reference: "Ghana DPA s.18 (lawful processing)"
 
   PII-2-GHANA_CARD:
     action: mask
     tier: high
-    statute_reference: "Ghana DPA s.20, NIA Act"
-    rationale: "Foundational national identifier; NIA Act restricts disclosure."
+    statute_reference: "Ghana DPA s.28 (security measures); National Identity Register Regulations, 2012 (L.I. 2111) regs 15-17"
+    rationale: "The foundational national identifier. L.I. 2111 (made under the National Identity Register Act, 2008, Act 750) makes access to and disclosure of register data subject to Act 843."
 
   PII-2-SSNIT:
     action: mask
     tier: moderate
-    statute_reference: "Ghana DPA s.20, National Pensions Act"
+    statute_reference: "Ghana DPA s.28 (security measures)"
 
   PII-2-TIN:
     action: mask
     tier: moderate
-    statute_reference: "Ghana DPA s.20, Revenue Administration Act"
+    statute_reference: "Ghana DPA s.28 (security measures)"
+
+  PII-2-PASSPORT:
+    action: mask
+    tier: high
+    statute_reference: "Ghana DPA s.28 (security measures)"
+
+  PII-2-DRIVERS_LICENCE:
+    action: mask
+    tier: high
+    statute_reference: "Ghana DPA s.28 (security measures)"
+
+  PII-2-NATIONAL_ID:
+    action: mask
+    tier: high
+    statute_reference: "Ghana DPA s.28 (security measures)"
+    rationale: "A national identity number not read as a Ghana Card (a foreign national's ID, or a model detection)."
+
+  PII-2-RC:
+    action: retain
+    tier: low
+    statute_reference: "Ghana DPA s.96 (personal data relates to an identifiable individual)"
+    rationale: "A company registration number identifies a company, not an individual, and is a public-register value."
 
   PII-3-PHONE:
     action: tokenize
@@ -124,65 +177,86 @@ policy_mappings:
   PII-2-DID:
     action: tokenize
     tier: moderate
-    statute_reference: "Ghana DPA s.18"
+    statute_reference: "Ghana DPA s.18 (lawful processing)"
     rationale: "W3C decentralized identifiers. Tokenize to preserve verification-flow linkage."
 
   PII-5-BANK_ACCOUNT:
     action: mask
     tier: high
-    statute_reference: "Ghana DPA s.20, Bank of Ghana Act"
+    statute_reference: "Ghana DPA s.28 (security measures)"
+
+  PII-5-CARD:
+    action: drop
+    tier: high
+    statute_reference: "Ghana DPA s.28 (security measures); PCI-DSS applies independently"
+    rationale: "Payment card numbers are dropped, as in every other pack. v0.1 had no entry, so the default masked them and left the card in the audit trail."
 
   PII-5-CRYPTO_WALLET:
     action: mask
     tier: moderate
-    statute_reference: "Ghana DPA s.20, BoG Crypto Asset Caution Notice 2018"
+    statute_reference: "Ghana DPA s.28 (security measures)"
     rationale: "Bitcoin / Ethereum wallet addresses. BoG has issued cautionary guidance on virtual currencies; wallet addresses tied to a customer are functional financial identifiers."
 
   PII-5-MOMO_REF:
     action: tokenize
     tier: moderate
-    statute_reference: "Ghana DPA s.20, BoG E-Money Issuers Guidelines"
+    statute_reference: "Ghana DPA s.18 (lawful processing)"
     rationale: "MTN MoMo / Vodafone Cash references — tokenize for analytics."
 
   PII-6-HEALTH:
     action: drop
     tier: high
-    statute_reference: "Ghana DPA s.20 (sensitive personal data)"
+    statute_reference: "Ghana DPA s.37(1)(b) (special personal data)"
 
   PII-6-BIOMETRIC:
     action: drop
     tier: high
-    statute_reference: "Ghana DPA s.20"
+    statute_reference: "Ghana DPA s.96 (special personal data includes DNA); s.28 (security measures)"
 
   PII-6-RELIGION:
     action: drop
     tier: high
-    statute_reference: "Ghana DPA s.20"
+    statute_reference: "Ghana DPA s.37(1)(b) (special personal data)"
 
   PII-6-SEXUAL_ORIENTATION:
     action: drop
     tier: high
-    statute_reference: "Ghana DPA s.20"
+    statute_reference: "Ghana DPA s.37(1)(b) (sexual life); s.96 (sexual orientation)"
 
   PII-6-RACE:
     action: drop
     tier: high
-    statute_reference: "Ghana DPA s.20"
+    statute_reference: "Ghana DPA s.37(1)(b) (race, ethnic origin); s.96 (colour, tribal origin)"
 
   PII-7-FINGERPRINT_REF:
     action: drop
     tier: high
-    statute_reference: "Ghana DPA s.20"
+    statute_reference: "Ghana DPA s.28 (security measures)"
 
   PII-7-FACE_TEMPLATE:
     action: drop
     tier: high
-    statute_reference: "Ghana DPA s.20"
+    statute_reference: "Ghana DPA s.28 (security measures)"
+
+  PII-6-CRIMINAL_RECORD:
+    action: drop
+    tier: high
+    statute_reference: "Ghana DPA s.37(1)(b) (criminal behaviour); s.96 (offences, proceedings and sentences)"
 
   PII-8-IP_ADDRESS:
     action: generalize
     tier: low
-    statute_reference: "Ghana DPA s.18"
+    statute_reference: "Ghana DPA s.19 (minimality)"
+
+  PII-8-DEVICE_ID:
+    action: mask
+    tier: moderate
+    statute_reference: "Ghana DPA s.18 (lawful processing)"
+
+  PII-8-COOKIE:
+    action: mask
+    tier: moderate
+    statute_reference: "Ghana DPA s.18 (lawful processing)"
 
   PII-8-PASSWORD:
     action: drop
@@ -190,14 +264,11 @@ policy_mappings:
     statute_reference: "Ghana DPA s.28 (security measures)"
 
 default_action: mask
-default_statute_reference: "Ghana DPA s.18"
+default_statute_reference: "Ghana DPA s.18 (lawful processing)"
 
 retention_limits:
-  default: "Only as long as necessary for the lawful purpose."
+  default: "Ghana DPA s.24: no longer than the purpose needs, unless law, contract or consent requires; then destroyed, deleted or de-identified."
 
 cross_border_transfer:
-  permitted_basis:
-    - data_subject_consent
-    - adequacy_assessment
-    - contractual_clauses
-  notes: "Ghana DPA s.47 governs cross-border transfers."
+  permitted_basis: []
+  notes: "Act 843 has no cross-border transfer section. Related: s.18(2) (a foreign data subject's data is processed under the law of their jurisdiction), s.30(4) (a processor outside Ghana must comply with Ghanaian law), s.47(1)(g) (a registration names the countries data may go to)."

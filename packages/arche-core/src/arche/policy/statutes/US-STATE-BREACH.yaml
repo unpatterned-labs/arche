@@ -1,0 +1,233 @@
+# US state data-breach notification laws — one baseline pack, not fifty.
+# Self-reviewed. Not legal advice, and not the law of any one state.
+#
+# WHAT IT IS
+# ----------
+# All 50 states, DC, Guam, Puerto Rico and the US Virgin Islands have a breach
+# notification law (NCSL). Each defines "personal information" as a person's
+# first name or initial and last name together with a data element: an SSN, a
+# driver's licence or state ID number, a financial account or card number with
+# its code, and, in many states, more. Most states exempt data that is
+# encrypted or redacted (Arizona § 18-551(9) defines redacted as no more than
+# the last four digits accessible). So masking the data elements takes a record
+# out of what these laws call personal information. That is what this pack
+# does: it masks or drops every element, and treats the rest with BASELINE's
+# actions, citing no statute for them.
+#
+# WHAT IT IS NOT
+# --------------
+# It is not CCPA/CPRA, GLBA or HIPAA (use HIPAA-SAFE-HARBOR for health
+# records). It does not decide whether a breach must be notified: that turns on
+# the state of each resident, the format (most states cover computerised data
+# only; about nine also cover paper) and facts arche cannot see.
+#
+# ELEMENTS, and where they come from
+# ----------------------------------
+# Nearly every state:  SSN; driver's licence or state ID; financial account or
+#                      card number with any required code.
+#   Cal. Civ. Code § 1798.82(h)(1)(A)-(C); N.Y. Gen. Bus. Law § 899-aa(1)(b)(i)(1)-(4);
+#   Tex. Bus. & Com. Code § 521.002(a)(2)(A); Fla. Stat. § 501.171(1)(g)1.a.(I)-(III).
+# Many states:         username or email with password or security answer
+#                        (CA (h)(2); NY (1)(b)(ii); FL (1)(g)1.b.; Ariz. Rev. Stat. § 18-551(7));
+#                      passport (CA (h)(1)(B); FL (1)(g)1.a.(II); AZ § 18-551(11));
+#                      taxpayer ID (CA (h)(1)(B); AZ § 18-551(11));
+#                      medical information (CA (h)(1)(D); NY (1)(b)(i)(6); FL (1)(g)1.a.(IV));
+#                      health insurance (CA (h)(1)(E); NY (1)(b)(i)(7); FL (1)(g)1.a.(V));
+#                      biometric data (CA (h)(1)(F); NY (1)(b)(i)(5); FL (1)(g)1.a.(VI));
+#                      date of birth (Wash. RCW 19.255.005(2)(a); N.D. Cent. Code § 51-30-01(4)(a)).
+#
+# Sources (checked 8 Dec 2026):
+#   https://www.ncsl.org/technology-and-communication/security-breach-notification-laws
+#   https://www.nysenate.gov/legislation/laws/GBS/899-AA
+#   http://www.leg.state.fl.us/statutes/index.cfm?App_mode=Display_Statute&URL=0500-0599/0501/Sections/0501.171.html
+#   https://www.azleg.gov/ars/18/00551.htm
+#   https://app.leg.wa.gov/RCW/default.aspx?cite=19.255.005
+#   https://privacyrights.org/sites/default/files/2026-01/PrivacyRightsClearinghouse_DataBreachNotificationLaws_2026.pdf
+# California and Texas were read through public.law mirrors of the codes.
+
+statute_id: US-STATE-BREACH
+jurisdiction: US
+version: v0.1
+# Completeness/stability is `version`; who vouches for the mappings is
+# `review_status`. Never claim regulator-reviewed without a named reviewer.
+review_status: self-reviewed
+effective_date: null
+authority: "No single authority: the breach-notification statutes of the 50 states, DC and the territories, each enforced by its attorney general."
+# The shortest fixed deadline: 30 days (Cal. Civ. Code § 1798.82(a)(2)(A) since
+# 1 Jan 2026; N.Y. GBL § 899-aa(2); Fla. Stat. § 501.171(4)(a); Wash. RCW
+# 19.255.010; Colorado). Texas allows 60 days (§ 521.053), many states 45, and
+# some set no number of days.
+breach_notification_window_hours: 720
+lawful_bases: []
+data_subject_rights: []
+
+policy_mappings:
+  # ── Elements in nearly every state ──────────────────────────────────────
+  PII-2-SSN:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(A); N.Y. GBL § 899-aa(1)(b)(i)(1); Tex. Bus. & Com. Code § 521.002(a)(2)(A); Fla. Stat. § 501.171(1)(g)1.a.(I)"
+    rationale: "Masked, not truncated: some states allow the last four digits, Indiana possibly five; a full mask satisfies all of them."
+
+  PII-2-DRIVERS_LICENCE:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(B); N.Y. GBL § 899-aa(1)(b)(i)(2); Tex. Bus. & Com. Code § 521.002(a)(2)(A); Fla. Stat. § 501.171(1)(g)1.a.(II)"
+
+  PII-2-NATIONAL_ID:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(B) (state identification card); N.Y. GBL § 899-aa(1)(b)(i)(2) (non-driver ID)"
+
+  PII-5-BANK_ACCOUNT:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(C); N.Y. GBL § 899-aa(1)(b)(i)(3)-(4); Tex. Bus. & Com. Code § 521.002(a)(2)(A); Fla. Stat. § 501.171(1)(g)1.a.(III)"
+    rationale: "Masked even without its code: New York counts an account number that can be used without one."
+
+  PII-5-CARD:
+    action: drop
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(C); N.Y. GBL § 899-aa(1)(b)(i)(3)-(4); Fla. Stat. § 501.171(1)(g)1.a.(III); PCI-DSS applies independently"
+    rationale: "Payment card numbers are dropped, as in every other pack."
+
+  # ── Elements in many states ─────────────────────────────────────────────
+  PII-8-PASSWORD:
+    action: drop
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(2); N.Y. GBL § 899-aa(1)(b)(ii); Fla. Stat. § 501.171(1)(g)1.b.; Ariz. Rev. Stat. § 18-551(7)"
+
+  PII-8-LOGIN:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(2); N.Y. GBL § 899-aa(1)(b)(ii); Fla. Stat. § 501.171(1)(g)1.b."
+    rationale: "A username is an element together with its password or security answer."
+
+  PII-2-PASSPORT:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(B); Fla. Stat. § 501.171(1)(g)1.a.(II); Ariz. Rev. Stat. § 18-551(11)"
+
+  PII-2-ITIN:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(B) (tax identification number); Ariz. Rev. Stat. § 18-551(11)"
+
+  PII-2-TIN:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(B) (tax identification number); Ariz. Rev. Stat. § 18-551(11)"
+
+  PII-2-EIN:
+    action: mask
+    tier: moderate
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(B) (tax identification number)"
+    rationale: "An EIN usually names an employer, not a person, but a sole proprietor's EIN is the person's tax number; arche cannot tell which, so it masks."
+
+  PII-6-HEALTH:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(D); N.Y. GBL § 899-aa(1)(b)(i)(6); Fla. Stat. § 501.171(1)(g)1.a.(IV)"
+
+  PII-2-MRN:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(D) (medical information)"
+
+  PII-2-HEALTH_PLAN_ID:
+    action: mask
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(E); N.Y. GBL § 899-aa(1)(b)(i)(7); Fla. Stat. § 501.171(1)(g)1.a.(V)"
+
+  PII-6-BIOMETRIC:
+    action: drop
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(F); N.Y. GBL § 899-aa(1)(b)(i)(5); Fla. Stat. § 501.171(1)(g)1.a.(VI)"
+
+  PII-7-FINGERPRINT_REF:
+    action: drop
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(F); N.Y. GBL § 899-aa(1)(b)(i)(5)"
+
+  PII-7-FACE_TEMPLATE:
+    action: drop
+    tier: high
+    statute_reference: "Cal. Civ. Code § 1798.82(h)(1)(F); N.Y. GBL § 899-aa(1)(b)(i)(5)"
+
+  PII-1-DOB:
+    action: generalize
+    tier: moderate
+    statute_reference: "Wash. RCW 19.255.005(2)(a); N.D. Cent. Code § 51-30-01(4)(a)"
+    rationale: "A date of birth is reduced to its year (the over-89 birth year goes too)."
+
+  # ── Not an element: BASELINE's action, no statute cited ──────────────────
+  PII-1-NAME:
+    action: tokenize
+    tier: moderate
+    statute_reference: "not an element on its own: the name is the other half of every element (BASELINE action)"
+    rationale: "Tokenized, so records stay linkable while the element beside the name is masked."
+
+  PII-3-EMAIL:
+    action: tokenize
+    tier: moderate
+    statute_reference: "an element only with its password (Cal. Civ. Code § 1798.82(h)(2)); BASELINE action"
+
+  PII-3-PHONE:
+    action: tokenize
+    tier: moderate
+    statute_reference: "not a data element in the state breach laws; BASELINE action"
+
+  PII-4-ADDRESS:
+    action: generalize
+    tier: moderate
+    statute_reference: "not a data element in the state breach laws; BASELINE action"
+
+  PII-4-LOCATION:
+    action: retain
+    tier: low
+    statute_reference: "not a data element in the state breach laws; BASELINE action"
+
+  PII-4-ZIP:
+    action: retain
+    tier: low
+    statute_reference: "not a data element in the state breach laws"
+    rationale: "Use HIPAA-SAFE-HARBOR for the three-digit ZIP rule."
+
+  PII-8-IP_ADDRESS:
+    action: generalize
+    tier: low
+    statute_reference: "not a data element in the state breach laws; BASELINE action"
+
+  PII-1-DATE:
+    action: retain
+    tier: low
+    statute_reference: "not personal information on its own"
+
+  PII-1-AGE:
+    action: retain
+    tier: low
+    statute_reference: "not a data element in the state breach laws"
+
+  PII-8-URL_OTHER:
+    action: retain
+    tier: low
+    statute_reference: "not personal information on its own"
+    rationale: "A URL that names or identifies no one."
+
+  PII-2-NPI:
+    action: retain
+    tier: low
+    statute_reference: "not a data element in the state breach laws"
+    rationale: "A provider's National Provider Identifier is published in the NPPES registry."
+
+  PII-5-CRYPTO_WALLET:
+    action: mask
+    tier: moderate
+    statute_reference: "not a data element (Washington and Arizona list private keys, not addresses); BASELINE action"
+
+default_action: mask
+default_statute_reference: "not a data element in the state breach laws: arche default, not law"
+
+retention_limits: {}
+cross_border_transfer: {}
+penalties: {}

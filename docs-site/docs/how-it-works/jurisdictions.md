@@ -12,7 +12,7 @@ for code in ("NG", "US"):
 
 ```text
 NG | NDPA-2023 True |  | ()
-US | None False | the United States has no omnibus federal privacy statute, so | ('HIPAA-SAFE-HARBOR', 'BASELINE')
+US | None False | the United States has no omnibus federal privacy statute, so | ('HIPAA-SAFE-HARBOR', 'US-STATE-BREACH', 'BASELINE')
 ```
 
 Nigeria has a pack, so `available` is `True` and the statute is NDPA-2023. The United States has none, and the reason is a fact about US law rather than a gap in arche: there is no omnibus federal privacy statute to write a pack for. `alternatives` names what a caller can pass explicitly instead, most specific first. `statute_for` exists so that an agent can find this out before it hands over a document, instead of meeting a refusal afterwards that reads like a bug.
@@ -31,7 +31,7 @@ for code in ("GB", "FR", "EU", "IN", "BR", None):
 ```
 
 ```text
-['BASELINE', 'GDPR', 'GHANA-DPA', 'HIPAA-SAFE-HARBOR', 'KENYA-DPA', 'NDPA-2023', 'POPIA', 'UK-GDPR']
+['BASELINE', 'GDPR', 'GHANA-DPA', 'HIPAA-SAFE-HARBOR', 'KENYA-DPA', 'NDPA-2023', 'POPIA', 'UK-GDPR', 'US-STATE-BREACH']
 GB   | UK-GDPR |
 FR   | GDPR |
 EU   | GDPR |
@@ -40,18 +40,18 @@ BR   | None | no LGPD pack ships yet
 None | None | no jurisdiction given, so no statute can be chosen
 ```
 
-Eight statute files ship. Six are reached from a country code:
+Nine statute files ship. Six are reached from a country code:
 
 | Statute | Governs | Authority | Pack version |
 |---|---|---|---|
 | `NDPA-2023` | `NG` | Nigeria Data Protection Commission | v1.0 |
 | `POPIA` | `ZA` | Information Regulator (South Africa) | v0.1-scaffold |
 | `KENYA-DPA` | `KE` | Office of the Data Protection Commissioner | v0.1-scaffold |
-| `GHANA-DPA` | `GH` | Data Protection Commission | v0.1-scaffold |
+| `GHANA-DPA` | `GH` | Data Protection Commission | v0.2 |
 | `GDPR` | the EU-27 and the EEA (`IS`, `LI`, `NO`), and `EU` itself | EDPB and national supervisory authorities | v1.0 |
 | `UK-GDPR` | `GB` | Information Commissioner's Office | v0.1 |
 
-The other two are reachable only by naming them with `statute=`. `HIPAA-SAFE-HARBOR` is the sectoral US rule for health data, and `statute_for("US")` offers it. `BASELINE` is arche's own floor: it applies category actions with no statutory citation and says in every citation that it is not the law of any country. The section on the floor below is where it is applied without being asked for.
+The other three are reachable only by naming them with `statute=`. `HIPAA-SAFE-HARBOR` is the sectoral US rule for health data. `US-STATE-BREACH` follows the state breach-notification laws: it masks or drops each data element they count (an SSN, a licence or state ID, an account or card number, login credentials, passport, tax ID, medical, insurance and biometric data, date of birth), because most states exempt redacted data, and gives the rest BASELINE's actions with no statute cited. `statute_for("US")` offers both. `BASELINE` is arche's own floor: it applies category actions with no statutory citation and says in every citation that it is not the law of any country. The section on the floor below is where it is applied without being asked for.
 
 The UK is its own row, not a GDPR alias, because the retained UK GDPR plus the DPA 2018 is a different instrument with a different regulator, and citing the EU one would cite the wrong law. `EU` is a row of its own because inference emits it from a VAT number or a euro amount, which identifies the regime without identifying the member state, and GDPR is the Union-wide answer rather than a fallback.
 

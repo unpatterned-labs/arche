@@ -139,7 +139,7 @@ Every key, with what it does at extraction and at matching. Unknown keys are err
 | `version` | no, `"0"` | your version; part of the pin, so a changed weight changes every decision id |
 | `entity` | no, `name` | what a record is *of*. Decides whether a `name` field is a person's (`person`, `customer`, `patient`, `artist`, …) or an organisation's, and names the typed record |
 | `id_field` | no, `id` | the record's own key; kept as `record_id`, never treated as an attribute |
-| `statute` | no | a shipped pack (`NDPA-2023`, `POPIA`, `KENYA-DPA`, `GHANA-DPA`, `UK-GDPR`, `GDPR`, `HIPAA-SAFE-HARBOR`). Resolves each field's `statute_class` to a citation and an action; sets `jurisdiction` when you did not |
+| `statute` | no | a shipped pack (`NDPA-2023`, `POPIA`, `KENYA-DPA`, `GHANA-DPA`, `UK-GDPR`, `GDPR`, `HIPAA-SAFE-HARBOR`, `US-STATE-BREACH`). Resolves each field's `statute_class` to a citation and an action; sets `jurisdiction` when you did not |
 | `jurisdiction` | no, `default` | the priors for matching and the detector set for extraction (`NG`, `ZA`, `KE`, `GH`, …) |
 | `on_unknown` | no, `warn` | what a record field the declaration does not name does at matching: `allow`, `warn`, or `error` |
 | `tf` | no | the token-frequency table for `tftoken` fields: a shipped pack's (`organisation`, `place`, `artist`, …) or your own |
