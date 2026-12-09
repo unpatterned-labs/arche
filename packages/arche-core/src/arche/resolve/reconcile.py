@@ -1021,7 +1021,8 @@ def reconcile(
         Optional labelled true-match pairs as ``(a_id, b_id)`` (``id_field``
         values). When given, the blocking report includes ``recall`` — the
         fraction of true pairs the blocker kept, the ceiling on every
-        downstream metric.
+        downstream metric — and ``missed``, the true pairs it never proposed.
+        :func:`arche.resolve.metrics.explain_misses` reads both.
     extra_pins:
         Extra provenance pinned into every edge's ``decision_id`` (e.g. a
         declaration pin, an admin-boundary-layer vintage).
@@ -1070,8 +1071,8 @@ def reconcile(
         ``{"matches": [{"a_id", "b_id", "score", "decision", "evidence",
         "distinctive_max", "decision_id"}], "count": int, "pins": {...},
         "blocking": {"candidate_pairs": int, "reduction_ratio": float,
-        "strategies": {...}, "recall": float?}}`` — ids and numeric evidence
-        only, never raw PII. ``matches`` is sorted by descending score.
+        "strategies": {...}, "recall": float?, "missed": [(a_id, b_id)]?}}``
+        — ids and numeric evidence only, never raw PII. ``matches`` is sorted by descending score.
         ``decision_id`` is a content hash over the edge and the pins:
         recompute it to verify nothing changed; sign it with
         :func:`sign_edges`.
@@ -1383,9 +1384,13 @@ def reconcile(
     if truth_pairs is not None:
         id_of_a = [ra.get(id_field, i) for i, ra in enumerate(list_a)]
         id_of_b = [rb.get(id_field, j) for j, rb in enumerate(list_b)]
-        blocking["recall"] = round(_blocking_recall(
-            truth_pairs, ((id_of_a[i], id_of_b[j]) for i, j in pairs),
-        ), 4)
+        proposed = {(id_of_a[i], id_of_b[j]) for i, j in pairs}
+        blocking["recall"] = round(_blocking_recall(truth_pairs, proposed), 4)
+        # The true pairs blocking never proposed: no later step can find them.
+        # `metrics.explain_misses` reads this to tell them from pairs that were
+        # compared and scored below the floor.
+        blocking["missed"] = sorted(
+            {tuple(p) for p in truth_pairs} - proposed, key=lambda p: (str(p[0]), str(p[1])))
     return {
         "matches": matches,
         "count": len(matches),
