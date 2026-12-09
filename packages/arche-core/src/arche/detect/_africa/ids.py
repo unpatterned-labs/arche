@@ -340,6 +340,7 @@ def detect_african_ids(text: str) -> list[NationalID]:
         "NG_TIN",  # cue-anchored ("TIN"/"tax"/"FIRS" before the ten digits)
         "KE_KRA_PIN",
         "NG_RC", "NG_DRIVERS", "NG_PVC",
+        "ZA_CIPC",  # YYYY/NNNNNN/NN: the slashes make it specific
         "ZA_PASSPORT",
         "UG_NIN", "ET_KEBELE", "AO_BI", "MZ_BI", "CI_CNI", "MA_CNIE",
         # Long-digit patterns (less ambiguous than short digits)

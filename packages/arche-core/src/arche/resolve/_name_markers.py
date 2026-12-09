@@ -180,6 +180,89 @@ def compare_group_words(name_a: str, name_b: str) -> float | None:
     return 0.0 if letter_a and letter_b and letter_a != letter_b else None
 
 
+# ── a different word on each side ────────────────────────────────────────────
+
+#: Words that carry no identity in an organisation's name: joining words, and
+#: the legal form (``_LEGAL_TAIL``). Country words are set aside separately, by
+#: the `country` comparator's lexicon.
+_JOINING = frozenset({"of", "the", "and", "for", "at", "in", "on", "a", "an", "de", "du",
+                      "des", "la", "le", "et"})
+
+
+def _variant(token: str, others: set[str]) -> bool:
+    """Is ``token`` one word written another way on the other side?
+
+    Containment (``health`` / ``healthcare``), an abbreviation whose letters run
+    in order through the longer word with the same first letter (``intl`` /
+    ``international``, ``nig`` / ``nigeria``, ``svcs`` / ``services``), or a near
+    spelling (``kalahaddi`` / ``kalahadi``, Jaro-Winkler at least 0.85, the floor
+    the `legal_entity` pack's `rival` uses).
+    """
+    from arche.resolve._matcher import _jaro_winkler
+
+    for other in others:
+        short, long_ = sorted((token, other), key=len)
+        if short in long_:
+            return True
+        if len(short) >= 2 and short[0] == long_[0]:
+            it = iter(long_)
+            if all(ch in it for ch in short):
+                return True
+        if _jaro_winkler(token, other) >= 0.85:
+            return True
+    return False
+
+
+def _identity_words(name: str) -> set[str]:
+    text = _normalise_text(str(name)).replace("'", "").replace(".", " ")
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    # Only the patterns whose first word is in the name, as `name_countries` does.
+    index, lexicon = _country_index(), _country_lexicon()
+    tried = set(index.get("", ()))
+    for word in set(text.split()):
+        tried.update(index.get(word, ()))
+    for i in sorted(tried):
+        pattern = lexicon[i][0]
+        if pattern.search(text):
+            text = pattern.sub(" ", text)
+    # Tokens with a digit are unit labels and codes: `designator`'s to judge.
+    return {t for t in text.split()
+            if t not in _JOINING and t not in _LEGAL_TAIL and not any(c.isdigit() for c in t)}
+
+
+def compare_differing_words(name_a: str, name_b: str) -> float | None:
+    """``0.0`` when EACH name has a word the other lacks, else ``None``.
+
+    ``Federal Ministry of Health`` and ``Federal Ministry of Agriculture`` scored
+    0.78 and matched under `legal_entity` (a Nigerian report against federal
+    buyers, 8 Dec 2026), and ``Federal Ministry of Power`` matched ``Federal
+    Ministry of Health``. `rival` stays quiet there by design: it refutes only on
+    a word that is rare in the population, and ``health``, ``agriculture`` and
+    ``power`` are common in organisation names. On a register they are the
+    whole difference between two bodies.
+
+    The mutual rule `designator` and `country` use keeps the cost down: a shorter
+    name that leaves words out (``Kestrel Dental`` against ``Kestrel Dental Care
+    Limited``) has nothing of its own, so it is silent. Only two names that each
+    say something the other doesn't are held. Joining words, legal forms,
+    country words, codes and spelling variants of the other side's words don't
+    count. Refuting only: it never returns 1.0, and a refutation is a review,
+    never ``no_match``.
+    """
+    a, b = _identity_words(name_a), _identity_words(name_b)
+    only_a = {t for t in a - b if not _variant(t, b - a)}
+    only_b = {t for t in b - a if not _variant(t, a - b)}
+    return 0.0 if only_a and only_b else None
+
+
+def differing_words_pin() -> str:
+    """Content address of the words this comparator sets aside."""
+    from arche.ids import content_hash
+
+    body = {"joining": sorted(_JOINING), "legal_tail": sorted(_LEGAL_TAIL), "near": 0.85}
+    return "differing_words@" + content_hash(body, prefix="dw").split(":")[-1]
+
+
 def group_words_pin() -> str:
     """Content address of the group words, so a receipt names them."""
     from arche.ids import content_hash
