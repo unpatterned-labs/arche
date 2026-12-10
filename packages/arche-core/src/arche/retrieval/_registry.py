@@ -61,7 +61,7 @@ def models() -> dict[str, dict[str, Any]]:
     --------
     >>> from arche.retrieval import models
     >>> list(models())
-    ['arche-embed-org-118m-v1']
+    ['arche-embed-org-118m-v1', 'arche-embed-org-118m-v2']
     >>> models()["arche-embed-org-118m-v1"]["licence"]
     'Apache-2.0'
     """

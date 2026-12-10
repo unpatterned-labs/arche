@@ -26,6 +26,40 @@
         },
         "end_to_end_uk_companies": "not shown: +0.10 recall points against a +0.3 bar (CQC x Companies House)"
       }
+    },
+    "arche-embed-org-118m-v2": {
+      "task": "organisation-name retrieval",
+      "summary": "v1 plus acronyms: finds an organisation whose name begins with, or is written as, an acronym. Added to TF-IDF and word blocking at a fixed budget it finds pairs they miss. Proposes candidates; it does not decide.",
+      "base": "intfloat/multilingual-e5-small",
+      "repo": "unpatterned-labs/arche-embed-org-118m-v2",
+      "revision": null,
+      "weights": "sha256:e8ab2c7f3b9eb4276d8e09c3f78892c996fea2193721f99c106169c3a1459383",
+      "prefix": "query: ",
+      "pooling": "mean",
+      "max_length": 64,
+      "dimensions": 384,
+      "size_mb": 471,
+      "licence": "Apache-2.0",
+      "training_data": "GLEIF LEI Golden Copy 2026-11-21, CC0 1.0 (v1's pairs and 1,005 acronym pairs)",
+      "results": {
+        "acronym_names_tfidf10_plus_model10_vs_tfidf20": {
+          "with_model": 0.798,
+          "char_tfidf": 0.56
+        },
+        "acronym_names_behind_word_blocking_recall": {
+          "with_model": 0.877,
+          "without": 0.824
+        },
+        "recall_at_10_outside_africa": {
+          "model": 0.772,
+          "v1": 0.775
+        },
+        "recall_at_10_africa": {
+          "model": 0.709,
+          "v1": 0.702
+        },
+        "bare_acronym_alone_vs_tfidf": "not shown: +4.5 points against a +5 bar (Companies House)"
+      }
     }
   }
 }
