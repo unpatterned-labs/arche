@@ -100,3 +100,9 @@ def test_two_units_of_one_building_are_two_addresses(a, b):
 ])
 def test_a_unit_written_another_way_or_not_at_all_is_not_a_difference(a, b):
     assert compare_addresses(a, b) >= SAME
+
+
+def test_unit_kind_with_dotted_capital_i_does_not_crash():
+    from arche.resolve._matcher import _units
+
+    assert _units("UNİT 4, 12 High Street") == {"unit": "4"}
