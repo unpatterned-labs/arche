@@ -859,6 +859,21 @@ def _add_retrieved(
     return added
 
 
+def _add_linked(pairs: list[tuple[int, int]], retrieval: dict[tuple[int, int], dict[str, Any]],
+                linked: dict[tuple[int, int], dict[str, Any]], route: str, block: Any) -> int:
+    """Append the linked pairs blocking did not propose; how many were added."""
+    if block is None:
+        return 0
+    seen = set(pairs)
+    added = 0
+    for pair in sorted(linked):
+        if pair not in seen:
+            pairs.append(pair)
+            retrieval[pair] = {"route": route}
+            added += 1
+    return added
+
+
 def _external_candidate_indices(
     list_a: list[dict],
     list_b: list[dict],
@@ -957,6 +972,9 @@ def reconcile(
     retrieve: Any = None,
     retrieve_k: int = 10,
     retrieve_field: str = "name",
+    initials: bool = False,
+    initials_cap: int = 20,
+    aliases: Any = None,
 ) -> dict[str, Any]:
     """Reconcile two record lists into scored, decisioned match candidates.
 
@@ -1064,6 +1082,23 @@ def reconcile(
         the gate still decide; an encoder-only pair carries ``candidate`` with
         its cosine, and the encoder's pins (its weights digest) go into every
         ``decision_id``.
+    initials, initials_cap:
+        When ``True``, a name that is wholly an acronym of 3 to 8 capitals
+        (``NPHCDA``, ``HTB Ltd``) is paired with every name on the other side
+        whose initials spell it, at most ``initials_cap`` per acronym, and
+        those pairs are compared even where blocking did not propose them. An
+        initials pair is scored as if the acronym were the other record's
+        name, carries ``initials`` (the acronym and which side wrote it), and
+        is held at ``review`` unless a field other than the name agrees as
+        well (0.9 or better): initials collide, so they never decide a match
+        alone. Off by default; when on, the setting is pinned.
+    aliases:
+        A name-link index such as :func:`arche.identity.bundled_artists` (a
+        :class:`~arche.identity.HashedNames`): records whose names it links
+        (a stage name and a legal name) are compared even where blocking did
+        not propose them, scored as if the names were the same, marked
+        ``alias``, and held at ``review`` unless a field other than the name
+        agrees at 0.9 or better, as for ``initials``. The index's pin is pinned.
 
     Returns
     -------
@@ -1094,6 +1129,19 @@ def reconcile(
             raise ValueError("block=None already compares every pair; retrieve has nothing to add")
         if not (isinstance(retrieve_k, int) and retrieve_k > 0):
             raise ValueError(f"retrieve_k must be a positive integer, got {retrieve_k!r}")
+    initials_field: str | None = None
+    if initials or aliases is not None:
+        if not (isinstance(initials_cap, int) and initials_cap > 0):
+            raise ValueError(f"initials_cap must be a positive integer, got {initials_cap!r}")
+        initials_field = next((spec["field"] for spec in comparators
+                               if spec.get("kind") in ("name", "placename") and "field" in spec),
+                              None)
+        if initials_field is None:
+            raise ValueError("initials= and aliases= read the field of a 'name' or "
+                             "'placename' comparator; there is none")
+    if aliases is not None and not (hasattr(aliases, "partners_of") and hasattr(aliases, "pin")):
+        raise ValueError("aliases= takes a name-link index with partners_of() and pin(), "
+                         "such as arche.identity.bundled_artists()")
     if rerank and tf is None:
         raise ValueError("rerank=True requires a TokenFrequencyTable passed as tf= "
                          '(or tf="default")')
@@ -1209,6 +1257,30 @@ def reconcile(
                                retrieve, retrieve_k, retrieve_field)
         strategy_info = {**(strategy_info or {}), "retrieved": added}
 
+    initials_of_pair: dict[tuple[int, int], dict[str, Any]] = {}
+    if initials and initials_field is not None:
+        from arche.resolve._initials import initials_pairs
+
+        initials_of_pair, capped = initials_pairs(
+            list_a, list_b, initials_field, cap=initials_cap)
+        added = _add_linked(pairs, retrieval, initials_of_pair, "initials", block)
+        strategy_info = {**(strategy_info or {}), "initials": added,
+                         "initials_capped": capped}
+    alias_of_pair: dict[tuple[int, int], dict[str, Any]] = {}
+    if aliases is not None and initials_field is not None:
+        from arche.identity._hashed import hashes_of
+
+        by_hash: dict[int, list[int]] = {}
+        for j, rb in enumerate(list_b):
+            for h in hashes_of(rb.get(initials_field)):
+                by_hash.setdefault(h, []).append(j)
+        for i, ra in enumerate(list_a):
+            for h in aliases.partners_of(ra.get(initials_field)):
+                for j in by_hash.get(h, ()):
+                    alias_of_pair.setdefault((i, j), {"source": aliases.source, "side": "a"})
+        added = _add_linked(pairs, retrieval, alias_of_pair, "alias", block)
+        strategy_info = {**(strategy_info or {}), "aliases": added}
+
     n_cand = len(pairs)
     reduction_ratio = round(1.0 - (n_cand / full), 4) if full else 0.0
 
@@ -1304,6 +1376,11 @@ def reconcile(
     if retrieve is not None:
         pins["retriever"] = {**retrieve.pins(), "k": retrieve_k, "field": retrieve_field,
                              "mode": "added_to_blocking"}
+    if aliases is not None:
+        pins["aliases"] = aliases.pin()
+    if initials:
+        pins["initials"] = {"version": 1, "field": initials_field, "cap": initials_cap,
+                            "min_letters": 3, "decides": "never alone"}
 
     # --- score + band -----------------------------------------------------
     matches: list[dict[str, Any]] = []
@@ -1311,7 +1388,20 @@ def reconcile(
     floor = threshold - review_margin
     for i, j in pairs:
         ra, rb = list_a[i], list_b[j]
-        scored = _score_pair(ra, rb, comparators, tf, distinctive_kinds, code_tf)
+        initials_hit = initials_of_pair.get((i, j))
+        alias_hit = alias_of_pair.get((i, j))
+        if initials_hit is None and alias_hit is not None:
+            initials_hit = alias_hit
+        if initials_hit is not None:
+            # Scored as if the acronym were the other record's name: the name
+            # comparators then agree, and every other field speaks as usual.
+            full = (rb if initials_hit["side"] == "a" else ra)[initials_field]
+            scored = _score_pair(
+                {**ra, initials_field: full} if initials_hit["side"] == "a" else ra,
+                {**rb, initials_field: full} if initials_hit["side"] == "b" else rb,
+                comparators, tf, distinctive_kinds, code_tf)
+        else:
+            scored = _score_pair(ra, rb, comparators, tf, distinctive_kinds, code_tf)
         if scored is None:
             continue
         score, distinctive_max, conflict, evidence, uncorroborated = scored
@@ -1358,6 +1448,14 @@ def reconcile(
             edge["uncorroborated"] = 1
         if (candidate := retrieval.get((i, j))) is not None:
             edge["candidate"] = candidate
+        if initials_hit is not None:
+            if initials_hit is alias_hit:
+                edge["alias"] = {"source": alias_hit["source"]}
+            else:
+                edge["initials"] = dict(initials_hit)
+            if edge["decision"] == "match" and _rests_on_name(
+                    ra, rb, comparators, tf, code_tf, floor=0.9):
+                edge["decision"] = "review"
         matches.append(edge)
         if (unique_match == "name_only" and edge["decision"] == "match"
                 and _rests_on_name(ra, rb, comparators, tf, code_tf)):
