@@ -57,10 +57,14 @@ def acronym_of(name: Any) -> str | None:
 
     >>> acronym_of("NPHCDA"), acronym_of("HTB Ltd"), acronym_of("N.P.C."), acronym_of("Who")
     ('NPHCDA', 'HTB', 'NPC', None)
+    >>> acronym_of("B F D N Limited")
+    'BFDN'
     """
     if not isinstance(name, str) or not name.isascii():
         return None
-    words = _tokens(name.replace(".", ""))
+    from arche.resolve._standardise import _INITIALS, _initials
+
+    words = _tokens(_INITIALS.sub(_initials, name))
     if len(words) != 1:
         return None
     word = words[0]

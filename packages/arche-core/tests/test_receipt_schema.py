@@ -121,8 +121,13 @@ FROZEN_PAYLOAD = {
 #: before re-freezing: this pair carries none of those forms, and its edge
 #: (score 0.8217, decision, evidence) is byte-identical.
 #: Old id: xwd:sha256:85093f96b026cd11ef4dbd707583834e0ac1849ba59d7f3e35a2965e866a7927
+#: Re-frozen on 2026-12-10, when name standardisation began writing initials
+#: compact ("B.F.D.N." and "B F D N" are "BFDN"; "O.A." is "OA", no longer
+#: "O A"), so the `name_standards` pin moved. Checked before re-freezing: this
+#: pair has no spaced or dotted initials, and its edge is byte-identical.
+#: Old id: xwd:sha256:302d98f738da231c2ce6220b83f59baae6968510918242c1857dca127be491e0
 FROZEN_CROSSWALK_ID = (
-    "xwd:sha256:302d98f738da231c2ce6220b83f59baae6968510918242c1857dca127be491e0"
+    "xwd:sha256:78892187f648f7dd2f74a37de638ca8be3739c2810664efc040b962d28c5162f"
 )
 
 _ORG_A = {
