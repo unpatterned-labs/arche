@@ -20,11 +20,13 @@ from pathlib import Path
 from typing import Any
 
 _TABLE = Path(__file__).resolve().parent / "_data" / "name_standards.yaml"
-# Single letters each followed by a full stop, two or more, not followed by a letter.
-# "P.L.C." joins to "PLC" because that is a legal form; "O.A." becomes "O A", which is how
-# "O A Taylor" is written and how the tokens were always read. "P.J.MARTINELLI" is left
-# alone, because a letter follows.
-_DOTTED = re.compile(r"(?<![A-Za-z])((?:[A-Za-z]\.){2,})(?![A-Za-z])")
+# Initials written letter by letter: a run of two or more single capitals ("B F D N"), or
+# letters each with a full stop ("B.F.D.N.", "o.a."), as separate words or one. The run is
+# written compact, "BFDN", so "B.F.D.N. Ltd", "B F D N Ltd" and "BFDN Ltd" are one name and
+# an acronym reads as one token. One letter alone ("A Brick Project") and a letter beside
+# "&" ("M & S") are not a run. "P.J.MARTINELLI" is left alone, because a letter follows.
+_LETTER = r"(?:[A-Z](?![.\w])|(?:[A-Za-z]\.)+[A-Za-z]?)"
+_INITIALS = re.compile(rf"(?<!\S){_LETTER}(?:\s+{_LETTER})*(?!\S)")
 
 
 @cache
@@ -52,17 +54,9 @@ def _compiled(domain: str) -> tuple[tuple[re.Pattern[str], str], ...]:
     return tuple(rules)
 
 
-@cache
-def _forms() -> frozenset[str]:
-    """Legal forms and type words, so a dotted run that spells one is joined."""
-    from arche.resolve._matcher import load_type_vocab
-
-    return frozenset(k.replace(" ", "") for k in load_type_vocab("organization"))
-
-
-def _dotted(m: re.Match[str]) -> str:
-    letters = m.group(1).replace(".", "")
-    return letters if letters.lower() in _forms() else " ".join(letters)
+def _initials(m: re.Match[str]) -> str:
+    letters = re.sub(r"[^A-Za-z]", "", m.group(0))
+    return letters if len(letters) >= 2 else m.group(0)
 
 
 @lru_cache(maxsize=65536)
@@ -71,8 +65,8 @@ def standardise(text: str, domain: str = "organisation") -> str:
     if not text:
         return text
     out = text
-    if (_load().get(domain) or {}).get("join_dotted_initials"):
-        out = _DOTTED.sub(_dotted, out)
+    if (_load().get(domain) or {}).get("compact_initials"):
+        out = _INITIALS.sub(_initials, out)
     for pattern, repl in _compiled(domain):
         out = pattern.sub(repl, out)
     return out

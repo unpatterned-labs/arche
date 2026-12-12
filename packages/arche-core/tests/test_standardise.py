@@ -14,9 +14,14 @@ from arche.resolve._standardise import pin, standardise
     ("Marks & Spencer PLC", "Marks and Spencer PLC"),
     ("Premier Quilting Co Ltd", "Premier Quilting company Ltd"),
     ("Smith Bros.", "Smith brothers"),
-    ("O.A. Taylor & Sons Ltd.", "O A Taylor and Sons Ltd."),
+    ("O.A. Taylor & Sons Ltd.", "OA Taylor and Sons Ltd."),
     ("M & S Poultry", "M & S Poultry"),
-], ids=["dotted-plc", "ampersand", "co", "bros", "initials", "initials-ampersand"])
+    ("B.F.D.N. LIMITED", "BFDN LIMITED"),
+    ("B F D N LIMITED", "BFDN LIMITED"),
+    ("N.P.H.C.D.A", "NPHCDA"),
+    ("A Brick Project Ltd", "A Brick Project Ltd"),
+], ids=["dotted-plc", "ampersand", "co", "bros", "initials", "initials-ampersand",
+        "dotted-acronym", "spaced-acronym", "dotted-no-final-stop", "one-letter-word"])
 def test_standard_forms(raw, want):
     assert standardise(raw) == want
 

@@ -120,3 +120,178 @@ def evaluate_slices(
         )
         for name, spec in slices.items()
     }
+
+
+def explain_misses(result: dict[str, Any], gold: Iterable) -> dict[str, Any]:
+    """Where each true pair ended up, so a missed pair has a reason.
+
+    A true pair that is not a ``match`` was lost at one of three steps, and each
+    has a different fix:
+
+    * ``never_proposed`` — blocking never put the two records side by side. No
+      comparator, threshold or reviewer can find it; only another candidate
+      route can (shared words, ``retrieve=``, an ID).
+    * ``below_floor`` — proposed and compared, but scored under the review
+      floor, so no edge was returned. The comparators or their weights.
+    * ``review`` — surfaced to a person. Recall a reviewer can still win.
+
+    ``result`` is :func:`reconcile`'s output from a run given
+    ``truth_pairs=gold``: that run lists the pairs blocking never proposed
+    (``result["blocking"]["missed"]``). Without it, the first two cannot be
+    told apart and are counted together as ``not_surfaced``.
+
+    Returns counts, shares of the gold pairs, and the pairs themselves (ids
+    only) for each bucket.
+
+    Examples
+    --------
+    >>> result = {"matches": [{"a_id": 1, "b_id": "x", "decision": "match"},
+    ...                       {"a_id": 2, "b_id": "y", "decision": "review"}],
+    ...           "blocking": {"missed": [(4, "w")]}}
+    >>> out = explain_misses(result, [(1, "x"), (2, "y"), (3, "z"), (4, "w")])
+    >>> out["counts"]
+    {'match': 1, 'review': 1, 'below_floor': 1, 'never_proposed': 1}
+    """
+    gold_set = _pairs(gold)
+    decided = {(m["a_id"], m["b_id"]): m.get("decision") for m in result.get("matches", ())}
+    buckets: dict[str, set[tuple]] = {"match": set(), "review": set()}
+    rest: set[tuple] = set()
+    for pair in gold_set:
+        d = decided.get(pair)
+        if d in buckets:
+            buckets[d].add(pair)
+        else:
+            rest.add(pair)
+    missed = result.get("blocking", {}).get("missed")
+    if missed is None:
+        buckets["not_surfaced"] = rest
+    else:
+        never = _pairs(missed) & rest
+        buckets["below_floor"] = rest - never
+        buckets["never_proposed"] = never
+    n = len(gold_set)
+
+    def _sorted(ps: set[tuple]) -> list[tuple]:
+        return sorted(ps, key=lambda p: (str(p[0]), str(p[1])))
+
+    return {
+        "gold": n,
+        "counts": {k: len(v) for k, v in buckets.items()},
+        "shares": {k: round(len(v) / n, 4) if n else 0.0 for k, v in buckets.items()},
+        "pairs": {k: _sorted(v) for k, v in buckets.items() if k != "match"},
+    }
+
+
+def _route_pairs(list_a: list[dict], list_b: list[dict], route: Any, *,
+                 field: str) -> set[tuple[int, int]]:
+    """Candidate pairs, as row indices, for one route specification."""
+    if route == "words":
+        from arche.resolve._block import token_candidate_pairs
+        return set(token_candidate_pairs(list_a, list_b, (field,)))
+    if isinstance(route, tuple) and route and route[0] == "tfidf":
+        from arche.retrieval import CharNgramIndex
+        k = int(route[1])
+        right = [(j, str(r.get(field) or "").strip()) for j, r in enumerate(list_b)]
+        right = [(j, t) for j, t in right if t]
+        if not right:
+            return set()
+        index = CharNgramIndex([t for _, t in right])
+        out = set()
+        for i, r in enumerate(list_a):
+            text = str(r.get(field) or "").strip()
+            if text:
+                out.update((i, right[row][0]) for row, _ in index.search(text, k))
+        return out
+    if isinstance(route, tuple) and route and route[0] == "encoder":
+        from arche.resolve.reconcile import _add_retrieved
+        pairs: list[tuple[int, int]] = []
+        _add_retrieved(list_a, list_b, pairs, {}, route[1], int(route[2]), field)
+        return set(pairs)
+    raise ValueError(
+        f"unknown route {route!r}; use 'words', ('tfidf', k), ('encoder', encoder, k), "
+        "or a list of (a_id, b_id) pairs")
+
+
+def blocking_routes(
+    list_a: list[dict],
+    list_b: list[dict],
+    gold: Iterable,
+    routes: dict[str, Any],
+    *,
+    id_field: str = "id",
+    field: str = "name",
+) -> dict[str, Any]:
+    """Recall against cost for each candidate route, and for their union.
+
+    Recall alone says nothing about a blocker: comparing every pair has recall
+    1.0. Each route is reported with what it costs, the pairs it proposes per
+    left record, so routes can be chosen at a budget. Routes run alone, and
+    then added one at a time in the order given, so the table shows what each
+    adds on top of the ones before it.
+
+    ``routes`` maps a name to one of:
+
+    * ``"words"`` — records sharing a rare word in ``field`` (arche's word
+      blocking, the token part of ``block="union"``);
+    * ``("tfidf", k)`` — each left record's ``k`` nearest right records by
+      character 3-gram TF-IDF on ``field``;
+    * ``("encoder", encoder, k)`` — the same with a text encoder, as
+      ``reconcile(retrieve=encoder, retrieve_k=k)`` adds them;
+    * a list of ``(a_id, b_id)`` pairs from anywhere else (an ID join, another
+      tool), in ``id_field`` values.
+
+    Returns ``{"gold", "left_records", "routes": {name: {...}}, "cumulative":
+    [{...}], "missed_by_all": [(a_id, b_id)]}``, where each entry has
+    ``recall``, ``pairs``, ``pairs_per_record`` and ``found``; a route alone
+    also has ``only_here``, the gold pairs no other route found.
+
+    Examples
+    --------
+    >>> a = [{"id": "a1", "name": "Kano Water Board"},
+    ...      {"id": "a2", "name": "NPHCDA"}]
+    >>> b = [{"id": "b1", "name": "Kano State Water Board"},
+    ...      {"id": "b2", "name": "National Primary Health Care Development Agency"}]
+    >>> gold = [("a1", "b1"), ("a2", "b2")]
+    >>> out = blocking_routes(a, b, gold, {"words": "words", "nphcda": [("a2", "b2")]})
+    >>> out["routes"]["words"]["recall"], out["cumulative"][-1]["recall"]
+    (0.5, 1.0)
+    """
+    gold_set = _pairs(gold)
+    ids_a = [r.get(id_field, i) for i, r in enumerate(list_a)]
+    ids_b = [r.get(id_field, j) for j, r in enumerate(list_b)]
+    n_left = len(list_a)
+
+    found_by: dict[str, set[tuple]] = {}
+    size: dict[str, int] = {}
+    for name, route in routes.items():
+        if isinstance(route, list):
+            pairs = _pairs(route)
+        else:
+            pairs = {(ids_a[i], ids_b[j])
+                     for i, j in _route_pairs(list_a, list_b, route, field=field)}
+        size[name] = len(pairs)
+        found_by[name] = pairs
+
+    def _row(pairs: set[tuple], n_pairs: int) -> dict[str, Any]:
+        hit = len(pairs & gold_set)
+        return {"recall": round(hit / len(gold_set), 4) if gold_set else 1.0,
+                "found": hit, "pairs": n_pairs,
+                "pairs_per_record": round(n_pairs / n_left, 2) if n_left else 0.0}
+
+    alone = {}
+    for name, pairs in found_by.items():
+        others = set().union(*(p for k, p in found_by.items() if k != name))
+        alone[name] = {**_row(pairs, size[name]),
+                       "only_here": len((pairs & gold_set) - others)}
+    cumulative, so_far, names = [], set(), []
+    for name, pairs in found_by.items():
+        so_far |= pairs
+        names.append(name)
+        cumulative.append({"routes": list(names), **_row(so_far, len(so_far))})
+    return {
+        "gold": len(gold_set),
+        "left_records": n_left,
+        "routes": alone,
+        "cumulative": cumulative,
+        "missed_by_all": sorted(gold_set - so_far, key=lambda p: (str(p[0]), str(p[1]))),
+    }

@@ -1,0 +1,18 @@
+{
+  "what": "stage name <-> legal or birth name links for musicians, as keyed hashes of normalised names",
+  "sources": {
+    "Wikidata": "CC0, query of 2026-12-09",
+    "MusicBrainz": "CC0, JSON dump 20261209-001001"
+  },
+  "rule": "rows with a Wikidata item whose P21 is exactly one of male or female; everything else left out",
+  "people": 64502,
+  "africa": 1605,
+  "left_out": {
+    "P21 missing or not male/female only": 1281,
+    "no Wikidata item": 77256
+  },
+  "input_sha256": "sha256:f237ddd9984a67868d371eb2f97d8583a49b5b156962001d7ba5f30d28ea39ff",
+  "built": "2026-12-09",
+  "pairs_hashed": 233675,
+  "pin": "hnames@sha256:7f65daed30298290ab28515ac5e2506ddb478121bd4c1a9b632b64c55ba6bf7c"
+}

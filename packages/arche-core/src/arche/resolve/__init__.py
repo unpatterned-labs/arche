@@ -1209,6 +1209,13 @@ def reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     The kind is reported, never scored: a match through a former name is a
     match. The field name is pinned. Runs on the arche engine only.
 
+    ``graph=`` (EXPERIMENTAL) reads an identity graph (:mod:`arche.identity`)
+    before matching: each record finds its entity, by its id or by a name only
+    one entity has, and gains that entity's names (former names, acronyms,
+    pseudonyms) as ``names_field``; the graph's assertions between records in
+    the two lists join ``known``. The graph's content hash is pinned, and
+    ``result["identity_graph"]`` says how many records it placed and how.
+
     ``known={"same": [...], "not_same": [...]}`` (EXPERIMENTAL) applies pairs
     a person or an official source has settled, each ``{"a": id, "b": id}``
     plus anything that says who and why (``source``, ``by``). A ``not_same``
@@ -1255,11 +1262,24 @@ def _reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     false_merge_cost = kwargs.pop("false_merge_cost", None)
     names_field = kwargs.pop("names_field", None)
     known = kwargs.pop("known", None)
+    graph = kwargs.pop("graph", None)
+    graph_summary = None
+    if graph is not None:
+        from arche.identity._use import apply_graph
+
+        list_a, list_b, names_field, known, graph_summary = apply_graph(
+            graph, list(list_a), list(list_b), names_field=names_field, known=known,
+            id_field=kwargs.get("id_field", decl.id_field if decl is not None else "id"),
+            name_field=kwargs.get("retrieve_field", "name"))
+        extra_pins["identity_graph"] = graph_summary["pin"]
     if names_field is not None or known:
-        return _reconcile_names_known(list_a, list_b, comparators, entity=entity, tf=tf,
-                                      decl=decl, names_field=names_field, known=known,
-                                      extra_pins=extra_pins,
-                                      false_merge_cost=false_merge_cost, **kwargs)
+        result = _reconcile_names_known(list_a, list_b, comparators, entity=entity, tf=tf,
+                                        decl=decl, names_field=names_field, known=known,
+                                        extra_pins=extra_pins,
+                                        false_merge_cost=false_merge_cost, **kwargs)
+        if graph_summary is not None:
+            result["identity_graph"] = graph_summary
+        return result
     # Read early: the token-frequency work below is arche's own scoring input,
     # and a backend that does not consume it must not pin one. Splink applies
     # term frequency inside its own name comparisons, so building a table here

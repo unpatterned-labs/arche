@@ -773,7 +773,11 @@ def _units(text: str) -> dict[str, str]:
         if len(value) == 1 and value.isalpha() and not value.isupper():
             continue
         value = re.sub(r"(?<![0-9])0+(?=[0-9])", "", value).casefold()
-        out.setdefault(_UNIT_KINDS[m[1].casefold()], value)
+        # IGNORECASE lets "İ" (dotted capital I) and "ſ" stand for i and s; casefold
+        # then leaves a combining dot, so keep the ASCII letters for the lookup.
+        kind = _UNIT_KINDS.get("".join(c for c in m[1].casefold() if c.isascii()))
+        if kind is not None:
+            out.setdefault(kind, value)
     return out
 
 

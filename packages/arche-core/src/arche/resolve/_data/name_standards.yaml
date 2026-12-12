@@ -18,10 +18,10 @@ organisation:
   symbols:
     "&": and
     "+": and
-  # A run of single letters each followed by a full stop, ending the word: joined when
-  # it spells a legal form or type word ("P.L.C." is "PLC", "C.I.C." is "CIC"), otherwise
-  # split into letters ("O.A." is "O A", "S.W." is "S W").
-  join_dotted_initials: true
+  # Initials written letter by letter, spaced or dotted, are written compact:
+  # "P.L.C." is "PLC", "B.F.D.N." and "B F D N" are "BFDN", "O.A." is "OA". So an
+  # acronym is one token however it was typed. One letter alone, and "M & S", are left.
+  compact_initials: true
   # Whole words, case-insensitive, with or without a final full stop.
   words:
     co: company
