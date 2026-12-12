@@ -2,7 +2,7 @@
 
 > arche decides whether messy records of people, organisations, places and products describe one real-world thing, shows the evidence, and keeps a receipt you can replay. It also finds and masks personal data under a named statute, reads places and their roles out of free text, and reads time expressions. It runs locally, offline on the base install, in Python 3.11+. Package: `arche-core` on PyPI. Licence: Apache-2.0.
 
-This file is for language models and agents writing code that uses arche. It gives the rules that change what correct code looks like, a short example for each task, and links to the full pages. Every example here runs on arche-core 0.13.0 and is executed in the project's test suite.
+This file is for language models and agents writing code that uses arche. It gives the rules that change what correct code looks like, a short example for each task, and links to the full pages. Every example here runs on arche-core 0.14.0 and is executed in the project's test suite.
 
 ## Install
 
