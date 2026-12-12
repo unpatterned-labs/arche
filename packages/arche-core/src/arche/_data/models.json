@@ -32,7 +32,7 @@
       "summary": "v1 plus acronyms: finds an organisation whose name begins with, or is written as, an acronym. Added to TF-IDF and word blocking at a fixed budget it finds pairs they miss. Proposes candidates; it does not decide.",
       "base": "intfloat/multilingual-e5-small",
       "repo": "unpatterned-labs/arche-embed-org-118m-v2",
-      "revision": null,
+      "revision": "68c42f9b6ae867e733e4c5c64c916abf7c3edfea",
       "weights": "sha256:e8ab2c7f3b9eb4276d8e09c3f78892c996fea2193721f99c106169c3a1459383",
       "prefix": "query: ",
       "pooling": "mean",
