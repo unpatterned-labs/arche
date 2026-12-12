@@ -7,13 +7,15 @@
 # HONEST BOUNDARY: this pack maps the categories arche's detectors actually emit
 # to lawful actions with an Article citation. It is the data-governance substrate
 # GDPR requires — it does NOT certify GDPR compliance, and it is not legal advice.
-# Special categories arche does not yet detect (political opinion, trade-union
-# membership, genetic data — Art 9(1)) are detector-pending (see the taxonomy
-# superset ticket C1-T3) and fall back to the safe default (mask) until detected.
+# An action says what arche does with a span, not whether it is personal data:
+# `retain` keeps a span GDPR may still count as personal data in context (a city,
+# an age), because masking it is not required. Genetic data (Art 9(1)) is not
+# detected and falls back to the default (mask). The dead are outside GDPR
+# (Recital 27); arche cannot tell, so their names are treated like anyone's.
 
 statute_id: GDPR
 jurisdiction: EU
-version: v1.0
+version: v1.1
 # Completeness/stability is `version`; who vouches for the mappings is
 # `review_status`. Never claim regulator-reviewed without a named reviewer.
 review_status: self-reviewed
@@ -81,7 +83,8 @@ policy_mappings:
   PII-1-AGE:
     action: retain
     tier: low
-    statute_reference: "GDPR Art 4(1)"
+    statute_reference: "GDPR Art 4(1); Art 5(1)(c) (data minimisation)"
+    rationale: "An age can be personal data in context; on its own it rarely identifies anyone, so it is kept."
 
   # ── PII-1 — Direct person identifiers ──────────────────────────────────
   PII-1-NAME:
@@ -96,23 +99,33 @@ policy_mappings:
     tier: high
     statute_reference: "GDPR Art 87 (national identification numbers)"
     rationale: "Member-state-regulated national identifier; high sensitivity."
+  PII-2-NATIONAL_ID:
+    action: mask
+    tier: high
+    statute_reference: "GDPR Art 4(1); Art 87 (national identification numbers)"
+  PII-2-PASSPORT:
+    action: mask
+    tier: high
+    statute_reference: "GDPR Art 4(1)"
   PII-2-BVN:
     action: mask
     tier: high
-    statute_reference: "GDPR Art 6, Art 87"
+    statute_reference: "GDPR Art 4(1)"
+    rationale: "A bank verification number identifies a person; it is not a national identification number under Art 87."
   PII-2-TIN:
     action: mask
     tier: moderate
-    statute_reference: "GDPR Art 87"
+    statute_reference: "GDPR Art 4(1); Art 87 where a member state uses it as a national identification number"
   PII-2-PVC:
     action: mask
     tier: moderate
-    statute_reference: "GDPR Art 9 (political context)"
+    statute_reference: "GDPR Art 4(1); Art 87 (national identification numbers)"
+    rationale: "A voter card number identifies a person; it reveals no political opinion, so it is not Art 9 data."
   PII-2-RC:
     action: retain
     tier: low
-    statute_reference: "GDPR Art 6(1)(f) (legitimate interests)"
-    rationale: "Company registration numbers are public-register data; retain for business directories."
+    statute_reference: "GDPR Recital 14 (data about legal persons)"
+    rationale: "A company registration number identifies a company, not a person; GDPR does not cover legal persons. A sole trader's business number is the exception, and is not told apart."
   PII-2-DRIVERS_LICENCE:
     action: mask
     tier: high
@@ -142,8 +155,8 @@ policy_mappings:
   PII-4-LOCATION:
     action: retain
     tier: low
-    statute_reference: "GDPR Art 6"
-    rationale: "Bare city/region mentions are routinely published; PII-4-ADDRESS catches the full-address case."
+    statute_reference: "GDPR Art 4(1); Art 5(1)(c) (data minimisation)"
+    rationale: "A city or region can be personal data in context but rarely identifies anyone alone, so it is kept; PII-4-ADDRESS catches the full-address case."
 
   # ── PII-5 — Financial identifiers ─────────────────────────────────────
   PII-5-BANK_ACCOUNT:
@@ -169,7 +182,7 @@ policy_mappings:
     action: drop
     tier: high
     statute_reference: "GDPR Art 9(1) (special category)"
-    rationale: "Health data is special category; drop unless an Art 9(2) exception applies."
+    rationale: "Health data is special category (Art 9(1)); processing needs an Art 9(2) condition. Dropping it is arche's conservative default, not a GDPR requirement."
     requires_lawful_basis:
       - explicit_consent
       - vital_interests
@@ -190,6 +203,10 @@ policy_mappings:
     action: drop
     tier: high
     statute_reference: "GDPR Art 9(1) (racial or ethnic origin)"
+  PII-6-CRIMINAL_RECORD:
+    action: drop
+    tier: high
+    statute_reference: "GDPR Art 10 (criminal convictions and offences)"
 
   # ── PII-7 — Biometric templates ───────────────────────────────────────
   PII-7-FINGERPRINT_REF:
@@ -221,8 +238,7 @@ policy_mappings:
     statute_reference: "GDPR Art 32 (security of processing)"
     rationale: "Plaintext credentials must never be retained."
 
-# Defaults for any category not explicitly mapped (incl. detector-pending Art 9
-# special categories: political opinion, trade-union membership, genetic data).
+# Defaults for any category not explicitly mapped (genetic data among them).
 default_action: mask
 default_statute_reference: "GDPR Art 6"
 

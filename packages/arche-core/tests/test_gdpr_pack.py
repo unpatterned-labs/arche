@@ -79,3 +79,24 @@ def test_gdpr_company_registration_retained_public():
     s = load_statute("GDPR")
     action, _, _ = s.action_for("PII-2-RC")
     assert action == "retain"
+
+
+def test_gdpr_criminal_data_cites_art10():
+    action, ref, _ = load_statute("GDPR").action_for("PII-6-CRIMINAL_RECORD")
+    assert action == "drop"
+    assert "Art 10" in ref
+
+
+def test_gdpr_identity_numbers_cite_the_right_articles():
+    s = load_statute("GDPR")
+    assert "Art 87" in s.action_for("PII-2-NATIONAL_ID")[1]
+    assert s.action_for("PII-2-PASSPORT")[0] == "mask"
+    # A voter card reveals no political opinion, and a BVN is not a national id.
+    assert "Art 9" not in s.action_for("PII-2-PVC")[1]
+    assert "Art 87" not in s.action_for("PII-2-BVN")[1]
+
+
+def test_gdpr_company_numbers_cite_recital_14():
+    action, ref, _ = load_statute("GDPR").action_for("PII-2-RC")
+    assert action == "retain"
+    assert "Recital 14" in ref

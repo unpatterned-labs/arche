@@ -74,6 +74,11 @@ lawful_bases: []
 data_subject_rights: []
 
 policy_mappings:
+  PII-8-IP_ADDRESS:
+    action: generalize
+    tier: low
+    statute_reference: "no statute pack for this jurisdiction: arche baseline floor, not law"
+    rationale: "An IP address is truncated to /24 (IPv4) or /48 (IPv6), as for any address that can identify a device."
   PII-8-URL_OTHER:
     action: retain
     tier: low

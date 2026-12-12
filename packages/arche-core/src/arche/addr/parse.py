@@ -53,7 +53,7 @@ from pathlib import Path
 from arche.addr import places as _places
 
 # ---------------------------------------------------------------------------
-# Data model (PRD §5.3)
+# Data model 
 # ---------------------------------------------------------------------------
 
 @dataclass
@@ -98,8 +98,10 @@ _STREET_SUFFIXES = [
     "Avenue", "Street", "Road", "Drive", "Crescent", "Boulevard",
     "Lane", "Highway", "Close", "Way", "Court", "Square",
     "Place", "Terrace", "Gardens", "Grove", "Mews", "Walk", "Parade", "Row",
-    "Parkway", "Trail", "Pike",
+    "Parkway", "Trail", "Pike", "Circle", "Circuit", "Loop", "Esplanade", "Expressway",
+    "Freeway",
     "Ave", "St", "Rd", "Dr", "Blvd", "Ln", "Hwy", "Cl", "Sq", "Pkwy",
+    "Ct", "Pl", "Ter", "Terr", "Trl", "Cir", "Expy", "Fwy",
 ]
 _STREET_SUFFIX_RE = (
     r"(?:" + "|".join(_STREET_SUFFIXES) + r")\b"
@@ -114,13 +116,18 @@ _STREET_WORD_RE = (
     r"(?!(?:Off|Opposite|Opp|Near|Behind|Beside|Along|Adj|Adjacent|By)\b)"
     r"(?!(?:Estate|Plaza|Mall|Floor|Clinic|Building|House|Centre|Center)\s+(?!"
     + _STREET_SUFFIX_RE + r"))"
-    r"(?:[A-Z][\w'\-]+|\d{1,3}(?:st|nd|rd|th|St|Nd|Rd|Th))"
+    r"(?:[A-Z][\w'\-]+|\d{1,3}(?:st|nd|rd|th|St|Nd|Rd|Th)"
+    # "W 26 St", "921 83 Street": a compass letter, or a bare number just before the suffix
+    r"|(?:N|S|E|W|NE|NW|SE|SW)(?=\s)|\d{1,3}(?=\s+" + _STREET_SUFFIX_RE + r"))"
 )
 # "Breakspear Road South", "Penn Avenue South": a direction closing the name.
 _STREET_NAME_RE = (
     r"(?P<street>"
-    r"(?:" + _STREET_WORD_RE + r"\s+){1,4}" + _STREET_SUFFIX_RE +
-    r"(?:\s+(?:North|South|East|West)\b(?=\s*(?:,|$)))?"
+    # "US Highway 431", "State Route 30", "County Route 48", "Route 176", "US-302"
+    r"(?:(?:(?:US|State|County|Interstate|SR|CR)\s+)?(?:Highway|Route|Hwy|Rte)\s+\d{1,4}\b"
+    r"|US-\d{1,4}\b"
+    r"|(?:" + _STREET_WORD_RE + r"\s+){1,4}" + _STREET_SUFFIX_RE +
+    r"(?:\s+(?:North|South|East|West|(?i:NE|NW|SE|SW)|N|S|E|W)\b(?=\s*(?:,|$)))?)"
     r")"
 )
 
@@ -133,14 +140,17 @@ _PLOT_RE = (r"(?P<plot>\b(?i:(?:Plot|Block|Unit|Suite|Flat|Apt|Apartment)\s+|No\
 # space must be capitals, so "At 7" or "In 2" is not taken for one.
 _NUMBER_RE = (r"(?P<number>(?<![\w/-])"
               r"(?:[A-Za-z]{1,3}\d{0,2}\s?[/-]\s?|[A-Z]{2,3}\s)?"
-              r"\d{1,5}[A-Za-z]?(?:\s?[-/]\s?\d{1,4}[A-Za-z]?)?)")
+              r"\d{1,5}[A-Za-z]?(?:\s?[-/]\s?\d{1,4}[A-Za-z]?|-[A-Za-z](?![\w-]))?)")
 # The word in front of a number that only says "a number follows".
 _NUMBER_WORD_RE = re.compile(r"(?i)^(?:No\.?|Plot)\s*(?P<n>[A-Za-z]{0,3}-?\d[\w/-]*)$")
 # A unit inside a building: a floor, room, suite, shop, flat or office.
 _UNIT_RE = re.compile(
-    r"(?i)\b(?:(?:\d{1,2}(?:st|nd|rd|th)|ground|first|second|third|fourth|fifth|top)"
-    r"\s+floor\b|(?:floor|room|rm|suite|shop|flat|apt|apartment|unit|office)"
-    r"\s*(?:no\.?\s*)?[A-Za-z]?\d[\w/-]*)")
+    r"(?i)(?:\b(?:\d{1,2}(?:st|nd|rd|th)|ground|first|second|third|fourth|fifth|sixth|seventh"
+    r"|eighth|ninth|tenth|top)\s+(?:floor|fl)\b\.?"
+    r"|\b(?:floor|room|rm|suite|ste|shop|flat|apt|apartment|unit|office)"
+    r"\.?\s*(?:no\.?\s*)?[A-Za-z]?\d[\w/-]*(?![\w/-])"
+    # "#202": a unit only when a space or comma precedes it
+    r"|(?<![\w#])#\s?\d{1,5}[A-Za-z]?(?![\w/-]))(?!\s?\d[A-Za-z]{2}\b)")
 
 # Landmark anchor (informal African addresses). The relation words and
 # place-type keywords below are the built-in defaults; ``address_tokens.yaml``
@@ -331,6 +341,15 @@ _ADDRESS_RE = re.compile(
     + _STREET_NAME_RE
     + r"(?P<tail>(?:\s*,\s*" + _TAIL_SEGMENT + r"){0,4})",
 )
+
+# A line that is a number, a road and a tail: "24 Lilac, Irvine 92618".
+_NUMBERED_LINE_RE = re.compile(
+    r"^\s*(?P<number>\d{1,6}(?:-\d{1,4})?[A-Za-z]?)\s+(?P<street>[A-Za-z][^,\n]{1,40}?)"
+    r"(?=\s*,)(?P<rest>\s*,[^\n]+)$")
+
+# A numbered street straight after a comma: "..., 4-6 Princes Road".
+_NUMBERED_NEXT_RE = re.compile(r"\s*,\s*" + _NUMBER_RE.replace("(?P<number>", "(?:")
+                               + r"\s+" + _STREET_NAME_RE.replace("(?P<street>", "(?:"))
 
 # A "Box NNN" pattern that doesn't require a street suffix.
 _BOX_RE = re.compile(
@@ -599,7 +618,8 @@ _LOWER_ROAD_RE = re.compile(
     r"(?:\d{1,4}[A-Za-z]?\s+)?"
     r"(?:(?!(?:of|off|opp|opposite|near|behind|by|along|adj|the|a|an|and)\b)"
     r"[A-Za-z][\w'\-]*\s+){1,3}"
-    r"(?:road|street|avenue|drive|crescent|lane|close|way|highway|boulevard)\b")
+    r"(?:road|street|avenue|drive|crescent|lane|close|way|highway|boulevard|circuit|circle|"
+    r"court|place|terrace|parade|grove)\b")
 _PROSE_RE = re.compile(
     r"(?i)\b(?:is|was|are|were|be|been|i|we|you|he|she|they|it|my|our|your|his|their|"
     r"will|would|has|have|had|from|with|that|this|these|please|when|then|who|which)\b")
@@ -659,11 +679,19 @@ def parse_addresses(text: str) -> list[Address]:
 def _parse_addresses(text: str) -> list[Address]:
     candidates: list[tuple[tuple[int, int], Address]] = []
 
-    # 1) Run the headline street-suffix regex
-    for m in _ADDRESS_RE.finditer(text):
+    # 1) Run the headline street-suffix regex. A street with no number that a
+    #    numbered one follows is a building's name ("Idas Court, 4-6 Princes
+    #    Road"): read on from after it.
+    pos = 0
+    while (m := _ADDRESS_RE.search(text, pos)) is not None:
+        if not (m.group("number") or m.group("plot")) \
+                and _NUMBERED_NEXT_RE.match(text, m.end("street")):
+            pos = m.end("street")
+            continue
         addr = _build_address_from_match(m, text)
         if addr is not None:
             candidates.append((addr.span, addr))
+        pos = max(m.end(), pos + 1)
 
     # 2) Run the Box-pattern regex
     for m in _BOX_RE.finditer(text):
@@ -679,6 +707,20 @@ def _parse_addresses(text: str) -> list[Address]:
         addr = _build_landmark_address_from_match(m, text)
         if addr is not None:
             candidates.append((addr.span, addr))
+
+    # 4) One short line that starts with a number and closes with a postcode:
+    #    the words up to the first comma are the road, suffix or not
+    #    ("24 Lilac, Irvine 92618", "11555 Route 176, Cato NY 13033").
+    if not any(a.components.street for _, a in candidates):
+        m = _NUMBERED_LINE_RE.match(text)
+        if (m is not None and "\n" not in text and len(text) <= 120
+                and not _PROSE_RE.search(text)
+                and not _UNIT_RE.match(m.group("street"))
+                and not _LANDMARK_WORD_RE.match(m.group("street"))
+                and _closing_code(m.group("rest"))[1] is not None):
+            addr = _build_address_from_match(m, text)
+            if addr is not None:
+                candidates = [(addr.span, addr)]
 
     if not candidates:
         return []
@@ -733,8 +775,8 @@ def _build_address_from_match(m: re.Match[str], full_text: str) -> Address | Non
             components.city, components.region = parts[-1], None
             components.neighborhood = parts[0]
             components.area = ", ".join(parts[1:-1]) or None
-    if state is not None and components.region is None:
-        components.region = state
+    if state is not None:
+        components.region = state       # "King County, WA": the state, not the county
 
     # Look for a landmark anchor in the text near the address span
     anchor_match = _find_anchor_near(full_text, span)
@@ -771,7 +813,17 @@ _US_STATES = (
     "AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|"
     "NJ|NM|NY|NC|ND|OH|OK|OR|PA|PR|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY")
 _COUNTRY_END_RE = re.compile(
-    r"(?i)(?<![A-Za-z])(?:usa?|united states|uk|united kingdom|gb|england|scotland|wales)$")
+    r"(?i)(?<![A-Za-z])(?:usa?|united states|uk|united kingdom|gb|england|scotland|wales"
+    r"|au|australia|za|south africa)$")
+# "Brooklyn, N.Y., 11216": a state written with dots.
+_US_DOT_END_RE = re.compile(
+    r"(?<![A-Za-z])(?P<state>[A-Z]\.\s?[A-Z]\.?)[\s,]{1,3}(?P<pc>\d{5}(?:-\d{4})?)$")
+_US_BARE_END_RE = re.compile(
+    r"(?:(?P<comma>,)\s*|(?<=[a-z])\s+)(?P<state>(?i:" + _US_STATES + r"))$")
+# An Australian state or territory and its four-digit postcode: "Everton Park QLD 4053".
+_AU_STATES = ("NSW", "VIC", "QLD", "SA", "WA", "TAS", "NT", "ACT")
+_AU_END_RE = re.compile(
+    r"(?<![A-Za-z])(?P<state>(?i:" + "|".join(_AU_STATES) + r"))[\s,]{1,3}(?P<pc>\d{4})$")
 _US_END_RE = re.compile(
     r"(?i)(?<![A-Za-z])(?P<state>" + _US_STATES + r")[\s,]{1,3}(?P<pc>\d{5}(?:-\d{4})?)$")
 _CODE_END_RE = re.compile(r"(?<![\w/-])(?P<pc>\d{4,6})$")
@@ -818,6 +870,14 @@ def _closing_code(rest: str) -> tuple[str, str | None, str | None]:
         m = _US_END_RE.search(end)
         if m is not None:
             return cut[:at + m.start()], m.group("pc"), m.group("state")
+        m = _US_DOT_END_RE.search(end)
+        if m is not None:
+            state = re.sub(r"[\s.]", "", m.group("state"))
+            if re.fullmatch(_US_STATES, state):
+                return cut[:at + m.start()], m.group("pc"), state
+        m = _AU_END_RE.search(end)
+        if m is not None:
+            return cut[:at + m.start()], m.group("pc"), m.group("state").upper()
         m = _CODE_END_RE.search(end)
         if m is not None:
             head = cut[:at + m.start()].rstrip()
@@ -825,12 +885,47 @@ def _closing_code(rest: str) -> tuple[str, str | None, str | None]:
             if town[1] and re.fullmatch(r"\s*[A-Za-z][^,\d]*[A-Za-z]", town[2]) \
                     and not _BOX_IN_PART_RE.search(cut):
                 return head, m.group("pc"), None
+            # The code in a part of its own: "Johannesburg, 2001, South Africa".
+            if head.endswith(",") and cut is not t and not _BOX_IN_PART_RE.search(cut):
+                return head.rstrip(" ,"), m.group("pc"), None
+        # A US state with no ZIP: in capitals after a town, or after a comma.
+        m = _US_BARE_END_RE.search(end)
+        if m is not None and (m.group("comma") or m.group("state").isupper()):
+            return cut[:at + m.start()], None, m.group("state").upper()
         # Once more without a closing country: "... Bellport NY 11713, us".
         country = _COUNTRY_END_RE.search(cut[max(0, len(cut) - 24):])
         if country is None:
             break
         cut = cut[:max(0, len(cut) - 24) + country.start()].rstrip(" .,")
     return rest, None, None
+
+
+def _suburb_town(words: str) -> list[str]:
+    """``"Everton Park Brisbane"`` before a postcode: ``["Everton Park", "Brisbane"]``.
+
+    Only where the place list knows the ending as a sizeable town (rank 4 or
+    more) and does not know the whole as one place, so "Burton on Trent" stays
+    whole. Used where an AU, ZA or US postcode has settled the country.
+    """
+    w = words.split()
+    if len(w) < 2 or _places.town_rank(words) >= 3:
+        return [words]
+    for k in range(min(3, len(w) - 1), 0, -1):
+        town, head = " ".join(w[-k:]), " ".join(w[:-k])
+        if (_places.town_rank(town) >= 5 and town.casefold() not in _GENERIC_PLACE_NOUNS
+                and not (len(w) - k == 1 and head.casefold() in _NAME_STARTS)):
+            return [head, town]
+    return [words]
+
+
+# Words that start a two-word town name ("Port Elizabeth", "Old Westbury"), and
+# place nouns that end one ("Deleon Springs", "Seal Cove"): never split there.
+_NAME_STARTS = _QUALIFIERS | {"port", "mount", "mt", "saint", "st", "fort", "ft", "lake", "glen",
+                              "san", "santa", "los", "las", "el", "la", "le", "de", "pine"}
+_GENERIC_PLACE_NOUNS = {"springs", "spring", "bush", "cove", "beach", "park", "lake", "falls",
+                        "heights", "hills", "hill", "valley", "bay", "creek", "point", "river",
+                        "harbor", "harbour", "ridge", "grove", "village", "town", "city",
+                        "junction", "center", "centre", "station", "mills", "forest", "gardens"}
 
 
 def _town_suffix(words: str) -> list[str]:
@@ -882,6 +977,16 @@ def _tail_after(
     # list knows it ("22 Ajala Road Ibadan"), or a postcode closes the line;
     # anything else ends the tail.
     first = chunks[0].strip(" .")
+    # A unit straight after the street is not a place: "Main St Apt 456 Oakland".
+    lead_unit = _UNIT_RE.match(first)
+    if lead_unit is not None:
+        first = first[lead_unit.end():].strip(" .,")
+    if code is None and normalise_gb_postcode(first) is not None:
+        code, first = normalise_gb_postcode(first), ""
+    elif code is None and len(chunks) == 1 and re.match(_GB_POSTCODE + r"\s", first):
+        lead = re.match(r"(?P<pc>" + _GB_POSTCODE + r")\s+(?P<rest>.+)$", first)
+        if lead is not None and normalise_gb_postcode(lead.group("pc")):
+            code, first = normalise_gb_postcode(lead.group("pc")), lead.group("rest")
     if first and (_LANDMARK_START_RE.match(first) or _LANDMARK_WORD_RE.match(first)):
         landmark, town = _town_at_end(first)
         anchor = _clean(landmark)
@@ -901,6 +1006,13 @@ def _tail_after(
         part = raw.strip(" .")
         if not part:
             continue
+        if code is None:
+            lead = re.match(r"(?P<pc>" + _GB_POSTCODE + r")(?:\s+(?P<rest>.+))?$", part)
+            if lead is not None and normalise_gb_postcode(lead.group("pc")):
+                code = normalise_gb_postcode(lead.group("pc"))
+                part = (lead.group("rest") or "").strip()
+                if not part:
+                    continue
         if code is not None:
             part = re.sub(r"\bSt\.\s", "St ", part)
         road_part = None
@@ -923,7 +1035,8 @@ def _tail_after(
         # A postcode closes the line, so it is an address to its end: a part is a
         # place however it is written ("Burton on Trent").
         if code is not None and len(part.split()) <= 5 and not re.search(r"\d", part):
-            places.append(part)
+            last = raw is chunks[-1]
+            places += _suburb_town(part) if last else [part]
             continue
         seg = _TAIL_SEGMENT_RE.match(part)
         if seg is None:
@@ -964,7 +1077,12 @@ def _build_box_address_from_match(m: re.Match[str], full_text: str) -> Address |
     span = (m.start(), m.end())
 
     components = AddressComponents(plot=_clean(m.groupdict().get("plot")))
-    _parse_tail(m.groupdict().get("tail") or "", components)
+    tail, code, state = _closing_code(m.groupdict().get("tail") or "")
+    _parse_tail(tail, components)
+    if code is not None and components.postal_code is None:
+        components.postal_code = code
+    if state is not None:
+        components.region = state
 
     country, country_conf = _infer_country(components, full_text)
     components.country = country
@@ -1022,6 +1140,14 @@ def _build_landmark_address_from_match(m: re.Match[str], full_text: str) -> Addr
 # ---------------------------------------------------------------------------
 
 _REGION_PART_RE = re.compile(r"(?i)\s(state|region|county|province)\.?$")
+# Provinces and states named without a level word: South Africa's provinces
+# (with the short forms written in lists) and Australia's states.
+_NAMED_REGIONS = frozenset([
+    "gauteng", "western cape", "w cape", "eastern cape", "e cape", "northern cape", "n cape",
+    "kwazulu natal", "kwazulu-natal", "kzn", "free state", "limpopo", "mpumalanga",
+    "north west", "new south wales", "victoria", "queensland", "south australia",
+    "western australia", "tasmania", "northern territory", "australian capital territory",
+])
 
 
 def _parse_tail(tail: str, components: AddressComponents) -> None:
@@ -1076,7 +1202,11 @@ def _parse_tail(tail: str, components: AddressComponents) -> None:
     # "Greater Accra Region", "Kiambu County", "Western Cape Province". Without
     # this, "Lagos State" hit the gazetteer as a city and pushed the real town
     # ("Ikorodu, Lagos State") down to neighborhood.
-    if len(parts) >= 2 and _REGION_PART_RE.search(parts[-1]):
+    if len(parts) >= 2 and (_REGION_PART_RE.search(parts[-1])
+                            or parts[-1].casefold() in _NAMED_REGIONS
+                            or parts[-1].casefold() in _UK_COUNTIES
+                            or re.sub(r"\s+(?:east|west|north|south)$", "",
+                                      parts[-1].casefold()) in _UK_COUNTIES):
         components.region = parts[-1]
         parts = parts[:-1]
 
@@ -1178,6 +1308,11 @@ _COUNTRY_ALIASES: dict[str, str] = {
     "namibia": "NA", "togo": "TG", "benin": "BJ", "burkina faso": "BF",
     "mali": "ML", "niger": "NE", "chad": "TD", "sudan": "SD",
     "south sudan": "SS", "somalia": "SO", "djibouti": "DJ", "eritrea": "ER",
+    "za": "ZA", "rsa": "ZA",
+    "united states": "US", "united states of america": "US", "usa": "US", "us": "US",
+    "united kingdom": "GB", "uk": "GB", "gb": "GB", "england": "GB", "scotland": "GB",
+    "wales": "GB", "northern ireland": "GB",
+    "australia": "AU", "au": "AU",
 }
 
 
@@ -1190,7 +1325,7 @@ def _country_to_iso(s: str) -> str | None:
 
 
 def _infer_country(components: AddressComponents, full_text: str) -> tuple[str | None, float]:
-    """Three-level country inference per PRD §5.4.
+    """Three-level country inference.
 
     Level 1: explicit country name in the address (confidence >=0.95)
     Level 2: city-to-country lookup in the gazetteer (confidence ~0.85)
@@ -1199,6 +1334,15 @@ def _infer_country(components: AddressComponents, full_text: str) -> tuple[str |
     # Level 1: explicit country
     if components.country and len(components.country) == 2:
         return components.country, 0.95
+
+    # A US state with a ZIP, or an Australian state with its postcode, settles it.
+    if components.region and components.postal_code:
+        region = components.region.upper()
+        if re.fullmatch(r"\d{5}(?:-\d{4})?", components.postal_code) \
+                and re.fullmatch(_US_STATES, region):
+            return "US", 0.9
+        if re.fullmatch(r"\d{4}", components.postal_code) and region in _AU_STATES:
+            return "AU", 0.9
 
     # Level 2: gazetteer city lookup
     if components.city:
