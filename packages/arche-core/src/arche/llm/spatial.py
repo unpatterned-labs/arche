@@ -36,8 +36,10 @@ from arche.addr.roles import (
     _BOUNDARY_RE,
     _CONFIDENCE,
     _ROLES,
+    _STATUS_RE,
     PlaceMention,
     RolePack,
+    _clause_of,
     _gazetteer_index,
     load_role_pack,
 )
@@ -295,6 +297,9 @@ def _propose_places(
                             f"pack maps cue {cue!r} to {sorted(allowed) or 'nothing'}, "
                             f"not {role!r}"
                         )
+                    elif role in ("origin", "destination", "via") and _STATUS_RE.search(
+                            _clause_of(text, min(located[0], span[0]), span[1])):
+                        reason = "the trip is not going ahead (status word in its clause)"
                     else:
                         cue_span, cue_text = located, text[located[0]:located[1]]
                         cue_phrase = str(cue).lower().strip()

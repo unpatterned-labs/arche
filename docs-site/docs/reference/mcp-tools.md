@@ -292,7 +292,7 @@ for m in p["places"]:
 ```
 
 ```text
-2 True arche.place_roles@v1:sha256:52ff7520cad60a44
+2 True arche.place_roles@v2:sha256:8330b0911af13a7e
 origin (21, 37) from from_origin 0.95 ['street', 'street_number']
 destination (55, 92) to to_destination 0.7 ['anchor', 'anchor_type', 'street', 'street_number']
 ```

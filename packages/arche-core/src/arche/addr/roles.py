@@ -101,6 +101,42 @@ _NEGATION_RE = re.compile(
     re.IGNORECASE,
 )
 
+# A trip that is not going ahead: planned, conditional, asked about, cancelled,
+# habitual in the past, or forbidden. A request ("can you send it to") is a trip.
+# A status word anywhere in the cue's own
+# clause makes an origin, destination or via abstain (role "unknown", evidence
+# "status:<word>"); a static location is untouched. A clause ends at a sentence
+# mark, a comma, or "and", "but", "so", "then" between clauses.
+_STATUS_RE = re.compile(
+    r"(?i)\b(?:used to|formerly|if|may|might|hopes? to|hoped to|plans?\b|planned|planning"
+    r"|intends? to|wants? to|wanted to|wish(?:es)? to|any chance|subject to|would like to"
+    r"|scrapped|discontinued|cancell?ed|called off|is off|was off|have since stopped|stopped"
+    r"|suspended|abandoned|no longer|on no account|under no circumstances|not permitted"
+    r"|nothing is to|must not|mustn'?t|should not|shouldn'?t|never|not|need a ride"
+    r"|no\b[^,.;?!]{0,60}\b(?:permitted|allowed)"
+    # A question for information is not a trip; a request ("can you bring it to") is.
+    r"|(?:do|does) (?:you|it|this|they|the \w+) (?:deliver|ship|send|go|travel|stop|fly|run)"
+    r"|is there (?:a|any) \w+ (?:to|for|from))\b")
+_CLAUSE_BREAK_RE = re.compile(r"[.;!?\n,]|\b(?:and|but|so|then)\b", re.IGNORECASE)
+
+
+_ROUTE_PLACE = (r"[A-Z][\w'’\-]*(?:\s+(?:[A-Z][\w'’\-]*|airport|station|depot))" + "{0,3}")
+_ROUTE_LINE_RE = re.compile(
+    r"(?:^|(?<=[.:;\n])|(?<=,))\s*(?P<a>" + _ROUTE_PLACE + r")"
+    r"(?P<sep>\s+(?:to|-|–|→|->|>)\s+)(?:the\s+)?(?P<b>" + _ROUTE_PLACE + r")(?=\s*(?:[,.;:\n]|$))")
+
+
+def _clause_of(text: str, start: int, end: int) -> str:
+    """The clause holding ``text[start:end]``, with a closing "?" kept."""
+    left = 0
+    for m in _CLAUSE_BREAK_RE.finditer(text, 0, start):
+        left = m.end()
+    m = _CLAUSE_BREAK_RE.search(text, end)
+    right = m.start() if m else len(text)
+    tail = "?" if m and m.group(0) == "?" else ""
+    return text[left:right] + tail
+
+
 # Confidence lookup: (cue_tier, span_tier) -> label. Ordinal labels, NOT
 # probabilities — nothing in arche multiplies them. Cue tier 0 (absent or
 # conflicting cue) structurally forces role="unknown".
@@ -176,6 +212,11 @@ class RolePack:
 
 
 _PACK_CACHE: dict[str, RolePack] = {}
+
+
+_ROUTE_RULE = RoleRule(id="route_line", kind="pair", roles=("origin", "destination"),
+                       cues=("to", "-"), priority=55,
+                       note="two places joined by 'to' or '-' at the start of a line")
 
 
 def load_role_pack(path: str | Path | None = None) -> RolePack:
@@ -701,6 +742,32 @@ def extract_places(text: str, *, rules: RolePack | None = None,
     bindings: dict[int, list[_Binding]] = {i: [] for i in range(len(spans))}
     consumed: set[int] = set()
 
+    # Route lines: two places joined by "to", "-" or an arrow at the start of a
+    # line or clause ("Goaso to Tema.", "Upington - De Aar, 9 boxes"). The first
+    # is the origin, the second the destination; no cue word precedes either.
+    for m in _ROUTE_LINE_RE.finditer(text):
+        idx = []
+        for g in ("a", "b"):
+            a0, a1 = m.span(g)
+            hit = next((i for i, sp in enumerate(spans) if sp.start <= a0 < sp.end
+                        or a0 <= sp.start < a1), None)
+            if hit is None:
+                if any(sp.tier == 2 and sp.start < a1 and a0 < sp.end for sp in spans):
+                    break
+                spans.append(_Span(a0, a1, tier=0))
+                hit = len(spans) - 1
+            idx.append(hit)
+        if len(idx) < 2 or idx[0] == idx[1]:
+            continue
+        sep = m.span("sep")
+        roles_ab = ("origin", "destination")
+        if _STATUS_RE.search(_clause_of(text, m.start("a"), m.end("b"))):
+            roles_ab = ("unknown", "unknown")
+        sep_text = text[sep[0]:sep[1]]
+        for i, role in zip(idx, roles_ab, strict=True):
+            bindings.setdefault(i, []).append(_Binding(
+                role, _ROUTE_RULE, sep_text, sep, sep_text.strip().lower(), 2))
+
     # Pair frames first ("between A and B") — they claim two spans at once.
     # The A slot prefers a licensable phrase directly after the cue over a
     # farther known span ("transfers between Tema and Kumasi": Tema may not
@@ -738,6 +805,9 @@ def extract_places(text: str, *, rules: RolePack | None = None,
             b_idx = len(spans) - 1
         tier_a = _gap_tier(text, occ.end, spans[a_idx].start, pack) or 1
         role_a, role_b = occ.rule.roles
+        if _STATUS_RE.search(_clause_of(text, occ.start, spans[b_idx].end)):
+            role_a = "unknown" if role_a in ("origin", "destination", "via") else role_a
+            role_b = "unknown" if role_b in ("origin", "destination", "via") else role_b
         bindings.setdefault(a_idx, []).append(_Binding(
             role_a, occ.rule, text[occ.start:occ.end],
             (occ.start, occ.end), occ.phrase, tier_a,
@@ -763,6 +833,9 @@ def extract_places(text: str, *, rules: RolePack | None = None,
         role = occ.rule.roles[0]
         if _NEGATION_RE.search(text[max(0, occ.start - 24):occ.start]):
             role = "unknown"  # the sentence cancels the role it names
+        elif role in ("origin", "destination", "via") and _STATUS_RE.search(
+                _clause_of(text, occ.start, spans[idx].end)):
+            role = "unknown"  # the trip is not going ahead
         bindings.setdefault(idx, []).append(_Binding(
             role, occ.rule, text[occ.start:occ.end],
             (occ.start, occ.end), occ.phrase, tier,

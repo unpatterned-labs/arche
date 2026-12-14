@@ -103,7 +103,7 @@ class TestPin:
 
     def test_shipped_pack_pin_shape(self):
         pin = load_role_pack().pin
-        assert pin.startswith("arche.place_roles@v1:sha256:")
+        assert pin.startswith("arche.place_roles@v2:sha256:")
         assert len(pin.rsplit(":", 1)[1]) == 16
 
 

@@ -793,6 +793,13 @@ def _build_address_from_match(m: re.Match[str], full_text: str) -> Address | Non
 
     country, country_conf = _infer_country(components, full_text)
     components.country = country
+    # Australia writes a unit before a slash: "3/12 Smith St" is unit 3 at number 12.
+    # Elsewhere "213/215" is a pair of numbers, so only where the country is AU.
+    if country == "AU" and components.unit is None and components.street_number:
+        slash = re.fullmatch(r"(?P<unit>[A-Za-z]?\d{1,4}[A-Za-z]?)\s?/\s?(?P<n>\d{1,5}[A-Za-z]?)",
+                             components.street_number)
+        if slash is not None:
+            components.unit, components.street_number = slash.group("unit"), slash.group("n")
 
     confidence = _score_address(components)
 
@@ -822,6 +829,11 @@ _US_BARE_END_RE = re.compile(
     r"(?:(?P<comma>,)\s*|(?<=[a-z])\s+)(?P<state>(?i:" + _US_STATES + r"))$")
 # An Australian state or territory and its four-digit postcode: "Everton Park QLD 4053".
 _AU_STATES = ("NSW", "VIC", "QLD", "SA", "WA", "TAS", "NT", "ACT")
+_AU_CITIES = frozenset([
+    "sydney", "melbourne", "brisbane", "perth", "adelaide", "hobart", "darwin", "canberra",
+    "gold coast", "newcastle", "wollongong", "geelong", "townsville", "cairns", "toowoomba",
+    "ballarat", "bendigo", "launceston", "mackay", "rockhampton", "bunbury", "sunshine coast",
+])
 _AU_END_RE = re.compile(
     r"(?<![A-Za-z])(?P<state>(?i:" + "|".join(_AU_STATES) + r"))[\s,]{1,3}(?P<pc>\d{4})$")
 _US_END_RE = re.compile(
@@ -1343,6 +1355,12 @@ def _infer_country(components: AddressComponents, full_text: str) -> tuple[str |
             return "US", 0.9
         if re.fullmatch(r"\d{4}", components.postal_code) and region in _AU_STATES:
             return "AU", 0.9
+
+    # A four-digit postcode is Australian as well as South African: a large
+    # Australian city settles which.
+    if components.postal_code and re.fullmatch(r"\d{4}", components.postal_code) \
+            and (components.city or "").casefold() in _AU_CITIES:
+        return "AU", 0.85
 
     # Level 2: gazetteer city lookup
     if components.city:

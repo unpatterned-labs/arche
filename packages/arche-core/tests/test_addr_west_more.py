@@ -148,3 +148,15 @@ def test_a_us_po_box_reads_its_ending():
 ])
 def test_numbered_highways(text, street):
     assert _c(text).street == street
+
+
+@pytest.mark.parametrize("text", ["3/12 Ajala Street, Everton Park QLD 4053",
+                                  "3/12 ajala street, everton park brisbane 4053"])
+def test_an_australian_unit_before_a_slash(text):
+    c = _c(text)
+    assert (c.unit, c.street_number, c.country) == ("3", "12", "AU")
+
+
+def test_a_number_pair_elsewhere_stays_a_pair():
+    c = _c("213/215 Ajala Road, Ikeja, Lagos")
+    assert (c.unit, c.street_number) == (None, "213/215")
