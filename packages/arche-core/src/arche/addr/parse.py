@@ -120,21 +120,27 @@ _STREET_WORD_RE = (
     # "W 26 St", "921 83 Street": a compass letter, or a bare number just before the suffix
     r"|(?:N|S|E|W|NE|NW|SE|SW)(?=\s)|\d{1,3}(?=\s+" + _STREET_SUFFIX_RE + r"))"
 )
+# A corner, named as one road: "Cnr Long & Jacaranda Streets", "c/o Fifth Avenue & Main Road".
+_CORNER_RE = (
+    r"(?:(?i:cnr|corner|c/o)\.?\s+(?:[A-Z0-9][\w'\-]*\s+){0,3}?[A-Z0-9][\w'\-]*"
+    r"(?:\s+" + _STREET_SUFFIX_RE + r"\.?)?\s*(?:&|\band\b)\s*(?:[A-Z0-9][\w'\-]*\s+){0,3}"
+    r"(?:" + _STREET_SUFFIX_RE + r"|(?:Streets|Roads|Rds|Avenues|Aves|Drives|Sts)\b))")
 # "Breakspear Road South", "Penn Avenue South": a direction closing the name.
 _STREET_NAME_RE = (
-    r"(?P<street>"
+    r"(?P<street>" + _CORNER_RE +
     # "US Highway 431", "State Route 30", "County Route 48", "Route 176", "US-302"
-    r"(?:(?:(?:US|State|County|Interstate|SR|CR)\s+)?(?:Highway|Route|Hwy|Rte)\s+\d{1,4}\b"
+    r"|(?:(?:(?:US|State|County|Interstate|SR|CR)\s+)?(?:Highway|Route|Hwy|Rte)\s+\d{1,4}\b"
     r"|US-\d{1,4}\b"
-    r"|(?:" + _STREET_WORD_RE + r"\s+){1,4}" + _STREET_SUFFIX_RE +
-    r"(?:\s+(?:North|South|East|West|(?i:NE|NW|SE|SW)|N|S|E|W)\b(?=\s*(?:,|$)))?)"
+    r"|(?:" + _STREET_WORD_RE + r"\s+){1,4}" + _STREET_SUFFIX_RE + r"(?:\s+(?i:Ext|Extension)\b)?)"
+    r"(?:\s+(?:North|South|East|West|(?i:NE|NW|SE|SW)|N|S|E|W)\b"
+    r"(?=\s*(?:,|$)|\s+(?i:ste|suite|apt|unit|#)))?"
     r")"
 )
 
 # Plot / number prefixes. "No" needs a digit after it, so "North" and "Nobel"
 # are not read as "No" plus a number.
-_PLOT_RE = (r"(?P<plot>\b(?i:(?:Plot|Block|Unit|Suite|Flat|Apt|Apartment)\s+|No\.?\s*(?=\d))"
-            r"[\w/-]+)")
+_PLOT_RE = (r"(?P<plot>\b(?:(?i:(?:Plot|Block|Unit|Suite|Flat|Apt|Apartment)\s+|No\.?\s*(?=\d))"
+            r"|(?:U|L|Lvl|Level|Shop)[ \t]+(?=\d{1,4}[A-Za-z]?[ \t]+\d))[\w/-]+)")
 # A house number as written: "7", "4B", a range or pair ("62-80", "1/5"), or
 # one carrying a layout code ("NX6/207", "CK-9", "KD 7"). A code joined by a
 # space must be capitals, so "At 7" or "In 2" is not taken for one.
@@ -149,6 +155,7 @@ _UNIT_RE = re.compile(
     r"|eighth|ninth|tenth|top)\s+(?:floor|fl)\b\.?"
     r"|\b(?:floor|room|rm|suite|ste|shop|flat|apt|apartment|unit|office)"
     r"\.?\s*(?:no\.?\s*)?[A-Za-z]?\d[\w/-]*(?![\w/-])"
+    r"|\b(?:suite|ste|unit|apt|flat)\.?\s+[A-Za-z](?![\w/-])"
     # "#202": a unit only when a space or comma precedes it
     r"|(?<![\w#])#\s?\d{1,5}[A-Za-z]?(?![\w/-]))(?!\s?\d[A-Za-z]{2}\b)")
 
@@ -756,14 +763,22 @@ def _build_address_from_match(m: re.Match[str], full_text: str) -> Address | Non
         bare = _NUMBER_WORD_RE.match(components.plot)
         if bare is not None and components.street_number is None:
             components.street_number = bare.group("n")
-        elif re.match(r"(?i)(?:unit|suite|flat|apt|apartment)\b", components.plot):
+        elif re.match(r"(?i)(?:unit|suite|flat|apt|apartment|level|lvl|shop)\b|(?:U|L)\s",
+                      components.plot):
             components.unit = components.plot
     if components.unit is None:
         components.unit = _find_unit_near(full_text, span)
 
     # Parse the trailing "city, region, country, postal" segment, past any
     # landmark, P.O. box or second road between the street and the town.
-    tail, tail_anchor, code, state = _tail_after(full_text, m.end("street"))
+    tail_start = m.end("street")
+    # A number after the street, as South Africa and much of Europe write it:
+    # "Meyer Street 7, Newlands". Only where none came before it.
+    after = re.match(r"\s+(?P<n>\d{1,4}[A-Za-z]?)(?=\s*,)", full_text[tail_start:tail_start + 12])
+    if after is not None and components.street_number is None and components.plot is None:
+        components.street_number = after.group("n")
+        tail_start += after.end()
+    tail, tail_anchor, code, state = _tail_after(full_text, tail_start)
     _parse_tail(tail, components)
     if code is not None:
         components.postal_code = code
@@ -897,8 +912,10 @@ def _closing_code(rest: str) -> tuple[str, str | None, str | None]:
             if town[1] and re.fullmatch(r"\s*[A-Za-z][^,\d]*[A-Za-z]", town[2]) \
                     and not _BOX_IN_PART_RE.search(cut):
                 return head, m.group("pc"), None
-            # The code in a part of its own: "Johannesburg, 2001, South Africa".
-            if head.endswith(",") and cut is not t and not _BOX_IN_PART_RE.search(cut):
+            # The code in a part of its own: "Johannesburg, 2001, South Africa", or
+            # closing the line after a named place: "Lynedoch, 7603".
+            if head.endswith(",") and not _BOX_IN_PART_RE.search(cut) and (
+                    cut is not t or re.search(r"[A-Za-z]{3}[^,\d]*$", head[:-1])):
                 return head.rstrip(" ,"), m.group("pc"), None
         # A US state with no ZIP: in capitals after a town, or after a comma.
         m = _US_BARE_END_RE.search(end)
@@ -1031,9 +1048,10 @@ def _tail_after(
         # A second road is a short part; a long one is prose running on
         # ("Lagos and copy the invoice to 12 Long Street").
         second_road = (len(part.split()) <= 6
-                       and re.search(r"(?i)\b" + _STREET_SUFFIX_RE, part))
+                       and re.search(r"(?i)\S\s+" + _STREET_SUFFIX_RE, part))
         if (_LANDMARK_START_RE.match(part) or _LANDMARK_WORD_RE.match(part) or second_road
-                or _STOP_END_RE.search(part)):
+                or (_STOP_END_RE.search(part)
+                    and not (code is not None and _places.town_rank(part) >= 3))):
             # A landmark may end in the town: "Off Obodo Road Ibadan".
             landmark, town = _town_at_end(part)
             anchor = anchor or _clean(landmark)
