@@ -187,11 +187,6 @@
   "Returns",
   "Examples"
  ],
- "arche.extract_places": [
-  "parameters: text, rules, propose",
-  "Returns",
-  "Examples"
- ],
  "arche.find": [
   "one-line summary",
   "parameters: query, within, comparators, entity, tf, decl, schema, ambiguity_margin, store, kwargs",

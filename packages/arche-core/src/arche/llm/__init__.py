@@ -139,6 +139,7 @@ __all__ = [
     # Spatial role extraction.
     "LLMPlaceExtraction",
     "build_places_messages",
+    "build_reader_messages",
     "extract_places_llm",
 ]
 
@@ -155,6 +156,7 @@ _LAZY: dict[str, str] = {
     "grade_pairs": "harness",
     "LLMPlaceExtraction": "spatial",
     "build_places_messages": "spatial",
+    "build_reader_messages": "spatial",
     "extract_places_llm": "spatial",
 }
 

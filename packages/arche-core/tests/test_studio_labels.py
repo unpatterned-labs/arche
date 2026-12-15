@@ -48,7 +48,9 @@ def test_load_shows_text_labels_and_guide_and_no_model_output(home):
     assert [i["text"] for i in p["items"]] == [
         "14 AJALA ROAD, TEMANU", "Along Kanyiri road, Ashgrove"]
     assert p["guide"] == "Copy each part as written."
-    assert set(p) == {"id", "title", "labels", "guide", "digest", "items", "current"}
+    assert set(p) == {"id", "title", "labels", "guide", "digest", "items", "current",
+                      "min_seconds"}
+    assert p["min_seconds"] == 0
 
 
 def test_save_then_export_writes_the_marked_text(home):
@@ -141,3 +143,26 @@ def test_a_group_column_that_is_missing_refuses_the_pack(tmp_path, monkeypatch):
     monkeypatch.setenv("ARCHE_LABEL_PACKS", str(tmp_path / "packs"))
     _pack(tmp_path / "packs", "nogroup", group_field="region")
     assert labels.packs(tmp_path / "home") == []
+
+
+def test_min_seconds_refuses_a_fast_save_and_records_the_time(tmp_path, monkeypatch):
+    monkeypatch.setenv("ARCHE_LABEL_PACKS", str(tmp_path / "packs"))
+    _pack(tmp_path / "packs", min_seconds=20)
+    home = tmp_path / "home"
+    assert labels.load(home, "addr")["min_seconds"] == 20
+    with pytest.raises(labels.LabelError, match="at least 20 s"):
+        labels.save(home, {"pack": "addr", "item": "a1", "by": "dee", "spans": [], "seconds": 6})
+    with pytest.raises(labels.LabelError, match="times each item"):
+        labels.save(home, {"pack": "addr", "item": "a1", "by": "dee", "spans": []})
+    labels.save(home, {"pack": "addr", "item": "a1", "by": "dee", "spans": [], "seconds": 31.24})
+    line = (home / "_studio/labels/addr.jsonl").read_text(encoding="utf-8").strip()
+    assert json.loads(line)["seconds"] == 31.2
+
+
+@pytest.mark.parametrize("bad", [-1, 601, 2.5, True, "20"])
+def test_min_seconds_must_be_a_whole_number(tmp_path, monkeypatch, bad):
+    monkeypatch.setenv("ARCHE_LABEL_PACKS", str(tmp_path / "packs"))
+    _pack(tmp_path / "packs", min_seconds=bad)
+    with pytest.raises(labels.LabelError, match="min_seconds"):
+        labels._spec(tmp_path / "packs" / "addr")
+    assert labels.packs(tmp_path / "home") == []      # a bad pack is not offered

@@ -19,6 +19,10 @@ that decided the role) rather than a post-hoc rationalization the model
 wrote. Grade any of it — this proposer, your own prompt, a raw model —
 against the shipped gold set with :func:`arche.addr.grade_places`.
 
+``extract_places(text, read=...)`` is a second, experimental mode without the
+cue pack: the model reads the whole text and decides, and the code checks only
+that the places and the deciding words are in the text.
+
 Offline by design: ``complete_fn`` is any callable; no network in tests.
 """
 
@@ -186,35 +190,14 @@ def _merge_proposals(ruled: list[PlaceMention], proposed: list[PlaceMention]) ->
     return out
 
 
-def _propose_places(
-    text: str,
-    *,
-    config=None,
-    complete_fn: Callable[[list[dict[str, str]]], str] | None = None,
-    model: str = "",
-    rules: RolePack | None = None,
-) -> LLMPlaceExtraction:
-    """Have the caller's model propose place mentions; verify every role.
+def _digest(messages: list[dict[str, str]]) -> str:
+    return hashlib.sha256(json.dumps(messages, sort_keys=True).encode("utf-8")).hexdigest()
 
-    Exactly one of ``config`` (an :class:`arche.llm.LLMConfig`) or
-    ``complete_fn`` (any callable taking the messages and returning the
-    model's text) must be supplied.
 
-    Verification, per proposal: the span must be a verbatim substring of the
-    source (else it is a **violation**, dropped — a hallucinated address never
-    becomes a value); the role must be in the closed vocabulary (else a
-    violation); and a committed role must carry a cue that (a) exists in the
-    source adjacent to the span and (b) the pack maps to that role — else the
-    mention is kept but **downgraded** to ``unknown``.
-    """
+def _ask(messages: list[dict[str, str]], config, complete_fn, model: str) -> tuple[list, str]:
+    """The model's JSON array, and the model's name."""
     if (config is None) == (complete_fn is None):
         raise ValueError("supply exactly one of config= or complete_fn=")
-    pack = rules or load_role_pack()
-    messages = build_places_messages(pack, text)
-    prompt_sha = hashlib.sha256(
-        json.dumps(messages, sort_keys=True).encode("utf-8")
-    ).hexdigest()
-
     if complete_fn is None:
         from arche.llm.providers import complete as _provider_complete
 
@@ -238,6 +221,50 @@ def _propose_places(
         raise ValueError(
             f"model returned {type(proposals).__name__}, expected a JSON array"
         )
+    return proposals, model
+
+
+def _mention(role, frag, span, confidence, evidence,
+             cue_text, cue_span, cue_phrase) -> PlaceMention:
+    address = parse_address(frag)
+    if address is not None:
+        juris = address.country_inferred or "XX"
+        juris_conf = address.country_confidence
+    else:
+        juris, juris_conf, _trigger = infer_jurisdiction(frag)
+    return PlaceMention(
+        role=role, text=frag, span=span, cue=cue_text, cue_span=cue_span, cue_rule=None,
+        cue_phrase=cue_phrase, confidence=confidence, evidence=tuple(evidence), address=address,
+        jurisdiction=juris, jurisdiction_confidence=juris_conf,
+    )
+
+
+def _propose_places(
+    text: str,
+    *,
+    config=None,
+    complete_fn: Callable[[list[dict[str, str]]], str] | None = None,
+    model: str = "",
+    rules: RolePack | None = None,
+) -> LLMPlaceExtraction:
+    """Have the caller's model propose place mentions; verify every role.
+
+    Exactly one of ``config`` (an :class:`arche.llm.LLMConfig`) or
+    ``complete_fn`` (any callable taking the messages and returning the
+    model's text) must be supplied.
+
+    Verification, per proposal: the span must be a verbatim substring of the
+    source (else it is a **violation**, dropped — a hallucinated address never
+    becomes a value); the role must be in the closed vocabulary (else a
+    violation); and a committed role must carry a cue that (a) exists in the
+    source adjacent to the span and (b) the pack maps to that role — else the
+    mention is kept but **downgraded** to ``unknown``.
+    """
+    pack = rules or load_role_pack()
+    messages = build_places_messages(pack, text)
+    prompt_sha = _digest(messages)
+
+    proposals, model = _ask(messages, config, complete_fn, model)
 
     role_map = _role_map(pack)
     mentions: list[PlaceMention] = []
@@ -316,19 +343,8 @@ def _propose_places(
 
         tier = _span_tier(frag)
         confidence = _CONFIDENCE[(2 if verified else 0, tier)]
-        address = parse_address(frag)
-        if address is not None:
-            juris = address.country_inferred or "XX"
-            juris_conf = address.country_confidence
-        else:
-            juris, juris_conf, _trigger = infer_jurisdiction(frag)
-        mentions.append(PlaceMention(
-            role=role, text=frag, span=span,  # type: ignore[arg-type]
-            cue=cue_text, cue_span=cue_span, cue_rule=None,
-            cue_phrase=cue_phrase, confidence=confidence,
-            evidence=tuple(evidence), address=address,
-            jurisdiction=juris, jurisdiction_confidence=juris_conf,
-        ))
+        mentions.append(_mention(role, frag, span, confidence, evidence,
+                                 cue_text, cue_span, cue_phrase))
 
     mentions.sort(key=lambda m: m.span[0])
     return LLMPlaceExtraction(
@@ -337,4 +353,153 @@ def _propose_places(
     )
 
 
-__all__ = ["LLMPlaceExtraction", "build_places_messages", "extract_places_llm"]
+# ---------------------------------------------------------------------------
+# The reader: the model decides, the code checks that its words are in the text
+# ---------------------------------------------------------------------------
+
+_READER_PROMPT = """You read one short text and say what part each place in it plays in a movement of people or things.
+
+List every place: towns, areas, addresses, named sites, and a described spot when it is all that is given ("the blue
+gate after the market"). One address is one place: take the whole phrase, without "to", "from" or "the".
+Leave out a landmark that only helps to find another place in the text ("opposite the mosque"), and leave out the
+thing being located (in "the clinic is at Obodo Road", only "Obodo Road" is a place).
+
+role, one of:
+- origin: where it comes from, starts, or is picked up. A vehicle sent to collect someone or something: the pickup point
+  is the origin, even in "send a taxi to ...".
+- destination: where it goes: a delivery, a drop, a meeting point, where it returns to. There may be several.
+- via: passed through, changed at, or a short stop on the way.
+- location: where something is or happens, and nothing moves to or from there.
+- none: only named: a road name, team name, price, or someone's background.
+
+status, one of:
+- going: the move happened, is happening, is arranged, or is asked for, however politely
+  ("can you bring it to ...", "we would be glad if the van could come to ...").
+- not_going: cancelled, refused, forbidden, only possible or being thought about ("might", "if",
+  "nothing booked yet"), a past habit ("used to"), a question for
+  information ("do you deliver to ...?"), or a place that was set out for and never reached.
+Use going for location and none.
+
+Read the whole text before deciding. A delivery note, a list of drops, or directions to a rider imply a move even when
+no verb says so. If you were the driver: where do you collect, where do you go, what do you ignore?
+
+because: the few words in the text that decided it, copied exactly. They may be the place's own words.
+
+Answer with a JSON array only, one object per place, in text order:
+[{"text": "<copied exactly>", "role": "...", "status": "...", "because": "<copied exactly>"}]
+No places: []
+
+Example. Text: "Collect 4 drums at Temanu depot, change truck in Obodo, Kanyiri by 5. Ashgrove run is off."
+[{"text": "Temanu depot", "role": "origin", "status": "going", "because": "Collect"},
+ {"text": "Obodo", "role": "via", "status": "going", "because": "change truck in"},
+ {"text": "Kanyiri", "role": "destination", "status": "going", "because": "by 5"},
+ {"text": "Ashgrove", "role": "destination", "status": "not_going", "because": "is off"}]"""  # noqa: E501
+
+_READER_ROLES = frozenset({"origin", "destination", "via", "location", "none"})
+_MOVEMENT = frozenset({"origin", "destination", "via"})
+
+
+def build_reader_messages(text: str) -> list[dict[str, str]]:
+    """The messages ``extract_places(text, read=...)`` sends.
+
+    Parameters
+    ----------
+    text : str
+        The text to read. It goes in the user message, unchanged.
+
+    Returns
+    -------
+    list of dict
+        A system message with the instructions, then the user message.
+
+    Examples
+    --------
+    >>> from arche.llm import build_reader_messages
+    >>> [m["role"] for m in build_reader_messages("Collect at Temanu depot.")]
+    ['system', 'user']
+    """
+    return [{"role": "system", "content": _READER_PROMPT},
+            {"role": "user", "content": f"Text:\n{text}"}]
+
+
+def _stands(text: str, words: str) -> list[tuple[int, int]]:
+    """Every span where ``words`` stands in ``text`` as whole words, exactly as written."""
+    if not words.strip():
+        return []
+    left = r"(?<!\w)" if words[0].isalnum() else ""
+    right = r"(?!\w)" if words[-1].isalnum() else ""
+    return [m.span() for m in re.finditer(left + re.escape(words) + right, text)]
+
+
+def _read_places(
+    text: str,
+    *,
+    config=None,
+    complete_fn: Callable[[list[dict[str, str]]], str] | None = None,
+    model: str = "",
+) -> LLMPlaceExtraction:
+    """Have the caller's model read the whole text and decide each place's role.
+
+    The cue pack is not consulted. What is checked: a place that is not in the
+    text word for word, or that overlaps one already taken, is dropped (a
+    **violation**); a role whose deciding words are not in the text, and an
+    origin, destination or via on a trip the model does not call ``going``, are
+    **downgraded** to ``unknown``. No check adds a role.
+    """
+    messages = build_reader_messages(text)
+    answers, model = _ask(messages, config, complete_fn, model)
+    mentions: list[PlaceMention] = []
+    violations: list[str] = []
+    downgrades: list[str] = []
+    at = 0
+    for i, ans in enumerate(answers):
+        if not isinstance(ans, dict) or not isinstance(ans.get("text"), str):
+            violations.append(f"answer[{i}]: not an object with 'text'")
+            continue
+        frag, role = ans["text"], ans.get("role")
+        if not isinstance(role, str) or role not in _READER_ROLES:
+            violations.append(f"answer[{i}]: role {role!r} is not one of {sorted(_READER_ROLES)}")
+            continue
+        stands = _stands(text, frag)
+        if not stands:
+            violations.append(f"answer[{i}]: the place is not in the text word for word")
+            continue
+        span = next((x for x in stands if x[0] >= at), stands[0])
+        if any(span[0] < m.span[1] and m.span[0] < span[1] for m in mentions):
+            violations.append(f"answer[{i}]: overlaps a place already read")
+            continue
+        at = span[1]
+
+        tier = _span_tier(frag)
+        evidence = [{2: "span:parsed", 1: "span:gazetteer", 0: "span:model_proposed"}[tier]]
+        because = ans.get("because")
+        cues = _stands(text, because) if isinstance(because, str) else []
+        cue_span = None
+        reason = None
+        if role == "none":
+            evidence.append("role:named_only")
+        elif not cues:
+            reason, mark = "its deciding words are not in the text", "cue:unverified"
+        elif role in _MOVEMENT and ans.get("status") != "going":
+            reason, mark = "the trip is not going ahead", "status:not_going"
+        else:
+            cue_span = min(cues, key=lambda c: abs(c[0] - span[0]))
+            evidence.append("cue:model_read")
+        if reason:
+            downgrades.append(f"answer[{i}] ({frag[:32]!r}): role {role!r} downgraded "
+                              f"to unknown — {reason}")
+            evidence.append(mark)
+        # cue_phrase stays None: the deciding words are free text and may be the
+        # address itself, and to_dict() prints cue_phrase without reveal=True.
+        mentions.append(_mention(
+            role if cue_span else "unknown", frag, span,
+            _CONFIDENCE[(1 if cue_span else 0, tier)], evidence,
+            text[cue_span[0]:cue_span[1]] if cue_span else None, cue_span, None))
+
+    mentions.sort(key=lambda m: m.span[0])
+    return LLMPlaceExtraction(mentions=mentions, violations=violations, downgrades=downgrades,
+                              model=model, prompt_sha256=_digest(messages))
+
+
+__all__ = ["LLMPlaceExtraction", "build_places_messages", "build_reader_messages",
+           "extract_places_llm"]

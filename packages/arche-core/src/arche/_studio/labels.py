@@ -13,6 +13,7 @@ A **label pack** is a directory holding two files:
        "labels": [{"key": "road", "name": "Road", "hotkey": "r"}, ...],
        "guide": "LABELLING.md",            # optional, shown beside the item
        "group_field": "country",           # optional, a column to filter by
+       "min_seconds": 20,                  # optional, the least time on an item before a save
        "export": "labels.csv"}             # optional, where Export writes
 
 * ``items.csv``: one row per item, with the id and text columns and any others,
@@ -22,7 +23,9 @@ A person selects a stretch of the text and presses a label's key. Each save
 records the whole item (its spans and whether it was skipped) as one appended
 line in ``<studio home>/_studio/labels/<pack>.jsonl``, with who and when. The
 latest line per item is the standing label; earlier lines are its history. The
-pack itself is never written to.
+pack itself is never written to. With ``min_seconds``, a save made sooner after the
+item was shown is refused, and each line records the seconds spent: a check made
+too fast misses what it is there to catch.
 
 Export writes one row per item: the item's own columns, one column per label
 (the span texts in reading order, joined by a space), ``skip`` and
@@ -86,6 +89,9 @@ def _spec(directory: Path) -> dict[str, Any]:
             raise LabelError(f"{directory.name}: pack.json needs {f}")
     if "group_field" in spec and not isinstance(spec["group_field"], str):
         raise LabelError(f"{directory.name}: group_field names one column")
+    m = spec.get("min_seconds", 0)
+    if isinstance(m, bool) or not isinstance(m, int) or not 0 <= m <= 600:
+        raise LabelError(f"{directory.name}: min_seconds is a whole number from 0 to 600")
     return spec
 
 
@@ -165,7 +171,7 @@ def load(home: Path, pack: str) -> dict[str, Any]:
             guide = g.read_text(encoding="utf-8")
     current = _current(home, pack)
     return {"id": pack, "title": spec.get("title") or pack, "labels": spec["labels"],
-            "guide": guide, "digest": _digest(d),
+            "guide": guide, "digest": _digest(d), "min_seconds": spec.get("min_seconds", 0),
             "items": [{"id": r[spec["id_field"]], "text": r[spec["text_field"]],
                        "group": r[spec["group_field"]] if spec.get("group_field") else ""}
                       for r in items],
@@ -199,6 +205,16 @@ def save(home: Path, payload: dict[str, Any]) -> dict[str, Any]:
             raise LabelError("spans overlap; a stretch of text has one label")
     rec = {"item": item, "spans": spans, "skip": bool(payload.get("skip")), "by": by,
            "at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"), "pack_digest": _digest(d)}
+    least = spec.get("min_seconds", 0)
+    if least:
+        try:
+            seconds = float(payload.get("seconds"))
+        except (TypeError, ValueError):
+            raise LabelError("this pack times each item; reload the page") from None
+        if seconds < least:
+            raise LabelError(f"at least {least} s on each item: this one was saved after "
+                             f"{seconds:.0f} s")
+        rec["seconds"] = round(seconds, 1)
     f = _state_file(home, pack)
     with _LOCK:
         f.parent.mkdir(parents=True, exist_ok=True)

@@ -672,26 +672,77 @@ class PlaceMentions(list):
 
 
 def extract_places(text: str, *, rules: RolePack | None = None,
-                   propose: Any = None) -> PlaceMentions:
+                   propose: Any = None, read: Any = None) -> PlaceMentions:
     """Extract place mentions from free text with their spatial role.
 
-    ``propose`` adds a language model: any callable taking the chat messages
-    and returning the model's text, or an :class:`arche.llm.LLMConfig`. The
-    model proposes places with a role and the cue word that decided it; every
-    proposal is verified against the text and the cue pack, and a role whose
-    cue cannot be found next to the place, or that the pack does not map, is
-    kept as ``unknown``. The rules' own committed roles always stand: a model
-    proposal only adds a place the rules did not find, or gives a role to one
-    they left ``unknown``. ``result.proposal`` keeps the model, prompt digest,
-    and every dropped or downgraded proposal.
+    A mention whose cues are absent or conflicting carries ``role="unknown"``
+    and floor confidence: the extractor abstains rather than guesses. Without
+    ``propose`` or ``read`` no model is called.
 
-    Returns mentions sorted by span start; spans never overlap. A mention
-    whose cues are absent or conflicting carries ``role="unknown"`` and floor
-    confidence — the extractor abstains rather than guesses. Every committed
-    role carries the cue text, its span, and the pack rule id that decided it.
+    Parameters
+    ----------
+    text : str
+        The text to read.
+    rules : RolePack or None
+        The cue pack. ``None`` loads the shipped one.
+    propose : callable, LLMConfig or None
+        Adds a language model: any callable taking the chat messages and
+        returning the model's text, or an :class:`arche.llm.LLMConfig`. The
+        model proposes places with a role and the cue word that decided it. A
+        role whose cue is not next to the place, or that the pack does not map,
+        is kept as ``unknown``. The rules' own committed roles always stand: a
+        proposal only adds a place the rules did not find, or gives a role to
+        one they left ``unknown``.
+    read : callable, LLMConfig or None
+        Experimental. Takes the same kinds of value and asks the model to
+        decide instead: it reads the whole text and gives each place a role and
+        whether the trip is going ahead. The rules and the cue pack are not
+        used. A place or deciding words not in the text word for word are
+        refused, and an origin, destination or via on a trip that is not going
+        ahead is ``unknown``. That the deciding words support the role is the
+        model's judgment, not a check. Not with ``propose`` or ``rules``.
+
+    Returns
+    -------
+    PlaceMentions
+        A list of :class:`PlaceMention` in text order; spans never overlap. A
+        role the rules committed carries its cue, the cue's span and the pack
+        rule that decided it. ``result.proposal`` keeps the model, the prompt
+        digest, and everything dropped or downgraded (``None`` without a model).
+
+    Raises
+    ------
+    ValueError
+        If the model's answer is not a JSON array, or ``read`` is given with
+        ``propose`` or ``rules``.
+
+    Examples
+    --------
+    >>> from arche import extract_places
+    >>> [(m.text, m.role) for m in extract_places("Deliver to 12 Allen Avenue, Ikeja.")]
+    [('12 Allen Avenue, Ikeja', 'destination')]
+
+    A model that reads the whole text (here a stand-in for a real one):
+
+    >>> def model(messages):
+    ...     return ('[{"text": "Temanu depot", "role": "origin", "status": "going",'
+    ...             ' "because": "Collect"}]')
+    >>> [(m.text, m.role) for m in extract_places("Collect 4 drums, Temanu depot.", read=model)]
+    [('Temanu depot', 'origin')]
     """
+    if read is not None and (propose is not None or rules is not None):
+        raise ValueError("read= decides without the rules: "
+                         "give it alone, not with propose= or rules=")
     if not text or not text.strip():
         return PlaceMentions()
+    if read is not None:
+        from arche.llm.spatial import _read_places
+
+        answer = _read_places(text, config=None if callable(read) else read,
+                              complete_fn=read if callable(read) else None)
+        found = PlaceMentions(answer.mentions)
+        found.proposal = answer
+        return found
     pack = rules or load_role_pack()
 
     spans = _detect_spans(text)

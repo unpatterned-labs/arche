@@ -30,4 +30,4 @@ print(config.provider, config.model)
 ::: arche.llm.spatial
     options:
       show_root_heading: true
-      members: [LLMPlaceExtraction, build_places_messages, extract_places_llm]
+      members: [LLMPlaceExtraction, build_places_messages, build_reader_messages, extract_places_llm]
