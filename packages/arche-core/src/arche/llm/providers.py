@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 _log = logging.getLogger("arche.llm")
 
 
-def complete(config: LLMConfig, messages: list[dict[str, str]]) -> str:
+def complete(config: LLMConfig, messages: list[dict[str, str]], *, array: bool = False) -> str:
     """Send a chat completion request to the configured LLM provider.
 
     Returns the assistant's response text.  Raises on API errors.
@@ -49,6 +49,9 @@ def complete(config: LLMConfig, messages: list[dict[str, str]]) -> str:
         Provider configuration (model, API key, etc.).
     messages:
         Chat messages in OpenAI format (list of ``{"role": ..., "content": ...}``).
+    array:
+        The messages ask for a JSON array. Ollama's plain JSON mode stops after
+        one object, so a list of places or times would lose all but its first.
 
     Returns
     -------
@@ -65,7 +68,7 @@ def complete(config: LLMConfig, messages: list[dict[str, str]]) -> str:
     elif config.provider == "anthropic":
         return _complete_anthropic(config, messages)
     elif config.provider == "ollama":
-        return _complete_ollama(config, messages)
+        return _complete_ollama(config, messages, array)
     elif config.provider == "litellm":
         return _complete_litellm(config, messages)
     else:
@@ -186,7 +189,8 @@ def ollama_base_url(config: LLMConfig) -> str:
     return f"{scheme}://{host}{sep}{port}"
 
 
-def _ollama_payload(config: LLMConfig, messages: list[dict[str, str]]) -> dict:
+def _ollama_payload(config: LLMConfig, messages: list[dict[str, str]],
+                    array: bool = False) -> dict:
     extra = dict(config.extra)
     options = {"temperature": config.temperature, "num_predict": config.max_tokens}
     options.update(_seed(config))
@@ -195,19 +199,20 @@ def _ollama_payload(config: LLMConfig, messages: list[dict[str, str]]) -> dict:
         "model": config.model,
         "messages": messages,
         "stream": False,
-        "format": "json",
+        "format": {"type": "array", "items": {"type": "object"}} if array else "json",
         "options": options,
     }
     payload.update(extra)
     return payload
 
 
-def _complete_ollama(config: LLMConfig, messages: list[dict[str, str]]) -> str:
+def _complete_ollama(config: LLMConfig, messages: list[dict[str, str]],
+                     array: bool = False) -> str:
     """Ollama local model completion.  No extra dependencies -- uses urllib."""
     import urllib.request
 
     url = f"{ollama_base_url(config)}/api/chat"
-    payload = json.dumps(_ollama_payload(config, messages)).encode()
+    payload = json.dumps(_ollama_payload(config, messages, array)).encode()
 
     req = urllib.request.Request(
         url, data=payload, headers={"Content-Type": "application/json"},

@@ -654,7 +654,7 @@ def _propose_times(
     if complete_fn is None:
         from arche.llm.providers import complete as _provider_complete
 
-        raw = _provider_complete(config, messages)
+        raw = _provider_complete(config, messages, array=True)
         model = model or getattr(config, "model", "")
     else:
         raw = complete_fn(messages)
