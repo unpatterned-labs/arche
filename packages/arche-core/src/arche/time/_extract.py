@@ -2551,8 +2551,11 @@ def extract_times(
     Swahili time counts from sunrise, so ``saa mbili asubuhi`` is 08:00.
     Nigerian ``next tomorrow`` is the day after tomorrow.
 
-    ``arche.time`` is experimental: the rules have not yet been scored on
-    held-out text.
+    ``arche.time`` is experimental. Scored once on 299 held-out texts in
+    English, Nigerian Pidgin, Swahili, Yoruba and Hausa, it found 84% of the
+    expressions and resolved 78% of those exactly, short of its pass marks
+    (90% each). It does not read most Yoruba and Hausa, and a clock time whose
+    day was given in an earlier sentence is placed on the anchor's day.
 
     Examples
     --------
