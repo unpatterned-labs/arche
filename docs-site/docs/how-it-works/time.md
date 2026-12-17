@@ -144,6 +144,32 @@ The rules read only "tonight". The first proposal completes it: the hour is writ
 
 On the second sealed set this hook, with `qwen2.5:7b-instruct` on a local Ollama, changed nothing that matters: it found 0.4 points more and resolved no more than the rules alone.
 
+### Let a model read the text
+
+`read=` goes further: the model reads the whole text and says what each expression means, and code works out the date. It is experimental. The model answers in steps from a closed list, so it never has to know what day Friday is:
+
+```python
+def reader(messages):
+    return json.dumps([
+        {"text": "Friday", "kind": "point",
+         "start": {"base": "written", "steps": [{"weekday": "friday", "which": "coming"}]}},
+        {"text": "7pm", "kind": "point", "start": {"base": 1, "clock": {"h": 19}}},
+        {"text": "two days later", "kind": "point",
+         "start": {"base": 1, "steps": [{"add": 2, "unit": "day"}]}},
+    ])
+
+text = "The launch is on Friday. Doors open at 7pm, and we pack up two days later."
+print([(m.text, m.value) for m in extract_times(text, anchor=anchor, read=reader)])
+print([(m.text, m.value) for m in extract_times(text, anchor=anchor)])
+```
+
+```text
+[('Friday', '2026-11-27'), ('7pm', '2026-11-27T19:00'), ('two days later', '2026-11-29')]
+[('on Friday', '2026-11-27'), ('7pm', '2026-11-25T19:00'), ('two days later', '2026-11-27')]
+```
+
+The rules alone put 7pm on the day the text was written. What is checked: the words must be in the text, a clock time the rules can read in those words is theirs, and a day with two readings (`12/07/2026`) stays ambiguous. What an expression means is the model's judgment. Unlike `propose=`, this sends the anchor to the model, and the country when you pass `jurisdiction`. `read=` has not been scored on held-out text yet.
+
 ### A local model with Ollama
 
 With [Ollama](https://ollama.com) the text never leaves the machine. Pull a model once (`ollama pull qwen2.5:7b-instruct`, about 4.7 GB, which fits an 8 GB GPU), then:

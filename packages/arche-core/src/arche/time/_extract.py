@@ -272,7 +272,8 @@ class TimeMention:
     confidence : float
         How sure the reader is, in [0, 1]. Calibration, not contract.
     language : str
-        ``"en"``, ``"pcm"`` (Nigerian English: "next tomorrow"), ``"sw"``, ``"yo"`` or ``"ha"``.
+        ``"en"``, ``"pcm"`` (Nigerian English: "next tomorrow"), ``"sw"``, ``"yo"`` or ``"ha"``;
+        ``"und"`` for a mention a model read (``read=``).
 
     Examples
     --------
@@ -2478,6 +2479,7 @@ def extract_times(
     weekend: tuple[int, ...] = (5, 6),
     holidays: Iterable[_dt.date | str] = (),
     propose: Any = None,
+    read: Any = None,
 ) -> TimeMentions:
     """Find every time expression in a text and work out what it means.
 
@@ -2517,6 +2519,17 @@ def extract_times(
         proposal is added where they found nothing, or completes one mention
         with a clock time it lacked, on the same day. See
         :mod:`arche.llm.temporal`.
+    read : callable or LLMConfig, optional
+        Experimental. Takes the same kinds of value and asks the model to read
+        the whole text and say what each expression means, as steps from a
+        closed list ("the coming Friday", "two days after item 1"); code
+        computes every relative date from ``anchor``. It reads a clock time whose day
+        stands earlier in the text, "before then", and languages the rules know
+        little of. Words not in the text are dropped, and a clock time the rules
+        can read is theirs. What an expression means is the model's judgment,
+        not a check. The text goes to the model on every call. Not with
+        ``propose``. Set ``jurisdiction`` to the writer's country when known.
+        See :mod:`arche.llm.temporal_reader`.
 
     Returns
     -------
@@ -2529,7 +2542,8 @@ def extract_times(
     Raises
     ------
     ValueError
-        With ``propose``, when the model's answer is not a JSON array.
+        When the model's answer is not a JSON array, or ``read`` is given with
+        ``propose``.
 
     See Also
     --------
@@ -2582,6 +2596,8 @@ def extract_times(
     >>> extract_times("Tutaonana saa mbili asubuhi kesho.", anchor=anchor)[0].value
     '2026-11-26T08:00'
     """
+    if read is not None and propose is not None:
+        raise ValueError("give read= or propose=, not both")
     if isinstance(anchor, str):
         anchor = _dt.datetime.fromisoformat(anchor)
     elif isinstance(anchor, _dt.date) and not isinstance(anchor, _dt.datetime):
@@ -2596,6 +2612,14 @@ def extract_times(
             out.append(m if not at
                        else dataclasses.replace(m, span=(m.span[0] + at, m.span[1] + at)))
     found = TimeMentions(out)
+    if read is not None and text.strip():
+        from arche.llm.temporal_reader import _read_times
+
+        found.proposal = _read_times(
+            text, out, anchor, jurisdiction=jurisdiction,
+            config=None if callable(read) else read,
+            complete_fn=read if callable(read) else None)
+        found[:] = found.proposal.mentions
     if propose is not None:
         from arche.llm.temporal import _propose_times
 

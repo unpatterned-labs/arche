@@ -27,6 +27,11 @@ print(config.provider, config.model)
       show_root_heading: true
       members: [LLMTimeExtraction, build_times_messages]
 
+::: arche.llm.temporal_reader
+    options:
+      show_root_heading: true
+      members: [build_time_reader_messages]
+
 ::: arche.llm.spatial
     options:
       show_root_heading: true

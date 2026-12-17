@@ -140,6 +140,7 @@ __all__ = [
     "LLMPlaceExtraction",
     "build_places_messages",
     "build_reader_messages",
+    "build_time_reader_messages",
     "extract_places_llm",
 ]
 
@@ -157,6 +158,7 @@ _LAZY: dict[str, str] = {
     "LLMPlaceExtraction": "spatial",
     "build_places_messages": "spatial",
     "build_reader_messages": "spatial",
+    "build_time_reader_messages": "temporal_reader",
     "extract_places_llm": "spatial",
 }
 
