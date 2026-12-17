@@ -138,6 +138,42 @@ True
 
 The redaction sits in the same ledger as the matches, under the same verbs. `explain` gives the spans by category with their citations and never a value. `replay` runs the detectors again over the stored text under the engine installed now and reports whether the same spans would be found, and when they would not, which pin or factor moved. A redaction links nothing: it is a decision about one document, so `ledger.entities()` is still empty. [Keep, explain, replay](keep-and-replay.md) has the rest of the ledger.
 
+## Ask a language model whose a detail is
+
+Finding a phone number is the easy part. Whether it is Afua's or the ward's is in the sentence, and the rules only read some sentences. `judge=` asks a language model that one question. It is off by default.
+
+<!-- docs-test: skip -->
+```python
+from arche.llm import LLMConfig
+
+ring = "Ring the ward on 030 255 0177, or Sister Afua Owusu on 024 455 0101."
+qwen = LLMConfig(provider="ollama", model="qwen2.5:7b-instruct", timeout=120)
+
+safe = arche.deidentify(ring, jurisdiction="GH", judge=qwen)
+print(safe.text)      # the ward's number stays; the name and her number go
+print(safe.judged)    # what the model changed: offsets and categories, never values
+```
+
+`judge` takes an `LLMConfig` for any provider arche supports, or your own function from chat messages to the model's text.
+
+The model never rewrites the text. It can leave in clear a detail it is sure is an organisation's or only a place, and it can add a name, home, number or login that arche missed, when those words are in the text. The statute still decides what happens to each category. When the model is unsure or its answer cannot be read, arche's own decision stands. Under HIPAA, which does not keep an organisation's contacts in clear, a judge can only add.
+
+On 200 invented texts from six countries that neither the rules nor the questions were written from:
+
+| | Personal details fully hidden | Other details masked by mistake |
+|---|---|---|
+| `backend="gliner2-pii"`, no judge | 88.6% | 8.4% |
+| with Qwen2.5 7B in Ollama | 91.2% | 5.6% |
+| with Claude Haiku 5.5 | 96.0% | 1.4% |
+
+Three things to know before turning it on:
+
+- **Where the text goes.** With Ollama on the same machine it goes nowhere. Any other provider is sent the text *before* it is masked. `safe.pins["judge"]["local"]` says which it was.
+- **What it costs.** A local model is asked one short question per detail, about a second for a short note on a laptop GPU. Other providers get one request per text, and a long text is sent in parts.
+- **Who wrote the text.** A text can argue with the model that reads it. Do not use a judge on text written by someone who gains from a detail being left in clear.
+
+A judged decision can be kept in a ledger, with what the model changed, but `replay` declines it: a model may answer differently tomorrow. The cutoffs for local models were set with `qwen2.5:7b-instruct`. Test another model on your own texts first.
+
 ## From the shell
 
 ```bash
@@ -145,7 +181,7 @@ arche redact note.txt --jurisdiction NG --out note.redacted.txt --json note.span
 arche redact --text "Patient Casey Example (NIN 12345678901)" --jurisdiction NG --method mask
 ```
 
-The masked text is the output, so it can be piped; the span report is the sidecar, and it never carries a value. `--backend auto` uses the model when installed; `--salt` keys the tokens; `--store FILE.duckdb` or `--record` (with `ARCHE_LEDGER`) keeps the decision. The source can be a `.txt`, `.md`, `.pdf` or `.docx` file, or the text itself with `--text`.
+The masked text is the output, so it can be piped; the span report is the sidecar, and it never carries a value. `--backend auto` uses the model when installed; `--judge ollama/qwen2.5:7b-instruct` asks a model whose each detail is; `--salt` keys the tokens; `--store FILE.duckdb` or `--record` (with `ARCHE_LEDGER`) keeps the decision. The source can be a `.txt`, `.md`, `.pdf` or `.docx` file, or the text itself with `--text`.
 
 ## Where to read next
 

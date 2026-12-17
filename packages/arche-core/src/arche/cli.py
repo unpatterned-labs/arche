@@ -602,10 +602,21 @@ def _cmd_redact(args: argparse.Namespace) -> int:
 
         text = extract_text(path)
     ledger = _ledger(args.store) if (args.store or args.record) else None
+    judge = None
+    if args.judge:
+        from arche.llm import LLMConfig
+
+        provider, _, model = args.judge.partition("/")
+        if not model:
+            raise SystemExit("arche: --judge is PROVIDER/MODEL, e.g. ollama/qwen2.5:7b-instruct")
+        try:
+            judge = LLMConfig(provider=provider, model=model, timeout=120.0)
+        except ValueError as exc:
+            raise SystemExit(f"arche: {exc}") from None
     try:
         deid = deidentify(
             text, jurisdiction=args.jurisdiction, backend=args.backend,
-            method=args.method, salt=args.salt or "", store=ledger,
+            method=args.method, salt=args.salt or "", store=ledger, judge=judge,
         )
     except JurisdictionRequiredError as exc:
         raise SystemExit(f"arche: {exc}") from None
@@ -621,6 +632,7 @@ def _cmd_redact(args: argparse.Namespace) -> int:
         "spans": deid.spans(),
         "coverage": deid.coverage.get("verdict"),
         "recorded": ledger is not None,
+        **({"judge": deid.pins["judge"], "judged": list(deid.judged)} if judge else {}),
     }
     summary = (f"{deid.count} span(s) under {deid.statute} ({deid.jurisdiction}, "
                f"{deid.pins.get('model') or deid.backend}, {deid.method})  "
@@ -1271,6 +1283,11 @@ def main(argv: list[str] | None = None) -> int:
     red_p.add_argument(
         "--method", choices=["statute", "mask", "token", "drop"], default="statute",
         help="statute (default: the pack decides per category), mask, token or drop",
+    )
+    red_p.add_argument(
+        "--judge", default=None, metavar="PROVIDER/MODEL",
+        help="ask a language model whose each detail is, e.g. ollama/qwen2.5:7b-instruct (default: "
+             "none). Any provider but a local Ollama is sent the text before it is masked",
     )
     red_p.add_argument("--salt", default=None,
                        help="key the tokens so two deployments never mint the same one")

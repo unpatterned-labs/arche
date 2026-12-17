@@ -92,6 +92,9 @@ class Deidentified:
     method: str
     pins: dict[str, Any] = field(default_factory=dict)
     coverage: dict[str, Any] = field(default_factory=dict)
+    #: What ``judge=`` changed, without values: offsets, the category before (``None`` when arche
+    #: had not found it) and after (``None`` when it was let go), and the model's log odds, if any.
+    judged: tuple[dict[str, Any], ...] = ()
 
     @property
     def count(self) -> int:
@@ -151,7 +154,7 @@ class Deidentified:
 
 
 def _pipeline(text: str, jurisdiction: str | None, statute: str | None,
-              backend: str) -> tuple[Pipeline, dict[str, Any]]:
+              backend: str, judge: Any | None = None) -> tuple[Pipeline, dict[str, Any]]:
     """The pipeline for this call, and how its jurisdiction was arrived at."""
     source: dict[str, Any]
     if jurisdiction is None and statute is None:
@@ -173,40 +176,98 @@ def _pipeline(text: str, jurisdiction: str | None, statute: str | None,
     else:
         source = {"jurisdiction_source": "given"}
     pipe = Pipeline(jurisdiction=jurisdiction, statute=statute, backend=backend,
-                    on_uncovered="baseline")
+                    on_uncovered="baseline", judge=judge)
     return pipe, source
 
 
 def detect_pii(text: str, jurisdiction: str | None = None, *, backend: str = "auto",
-               statute: str | None = None) -> list[Detection]:
+               statute: str | None = None, judge: Any | None = None) -> list[Detection]:
     """The personal data in ``text``: category, offsets, confidence, citation.
 
-    ``jurisdiction`` picks the statute (``"NG"`` -> NDPA-2023, ``"ZA"`` ->
-    POPIA, ...); ``None`` infers it from the text and refuses when it cannot.
-    ``backend`` is what proposes the spans the rules cannot see; ``"auto"``
-    uses GLiNER2-PII when ``arche-core[detect2]`` is installed and the rules
-    alone otherwise. Values are on the detections -- this is the caller's own
-    text -- but never in their ``repr``.
+    Parameters
+    ----------
+    text : str
+        The text to read.
+    jurisdiction : str, optional
+        Picks the statute (``"NG"`` -> NDPA-2023, ``"ZA"`` -> POPIA, ...).
+        ``None`` infers it from the text and refuses when it cannot.
+    backend : str
+        What proposes the spans the rules cannot see. ``"auto"`` uses
+        GLiNER2-PII when ``arche-core[detect2]`` is installed and the rules
+        alone otherwise; ``"basic"`` is the rules alone.
+    statute : str, optional
+        A statute pack by name, instead of the jurisdiction's own.
+    judge : LLMConfig or callable, optional
+        A language model that says whose each detail is, as in
+        :func:`deidentify`. ``None`` (default) asks no model.
+
+    Returns
+    -------
+    list of Detection
+        Values are on the detections -- this is the caller's own text -- but
+        never in their ``repr``.
+
+    Examples
+    --------
+    >>> from arche import detect_pii
+    >>> [d.category for d in detect_pii("Call me on 0803 555 7890.", "NG", backend="basic")]
+    ['PII-3-PHONE']
     """
-    pipe, _ = _pipeline(text, jurisdiction, statute, backend)
+    pipe, _ = _pipeline(text, jurisdiction, statute, backend, judge)
     return list(pipe.process(text).detections)
 
 
 def deidentify(text: str, jurisdiction: str | None = None, *, backend: str = "auto",
                method: str = "statute", statute: str | None = None,
-               salt: str = "", store: Any | None = None) -> Deidentified:
+               salt: str = "", store: Any | None = None,
+               judge: Any | None = None) -> Deidentified:
     """A copy of ``text`` with its personal data removed, as a decision.
 
-    ``method="statute"`` (default) lets the pack decide per category -- NDPA
-    masks a national id and tokenises a phone. ``"mask"``, ``"token"`` and
-    ``"drop"`` apply one rendering to every governed span; the citations stay
-    the statute's. ``salt`` keys the tokens so two deployments never mint the
-    same token for the same value. ``store=`` records the decision in a
-    ledger under its ``decision_id``.
+    Parameters
+    ----------
+    text : str
+        The text to mask.
+    jurisdiction : str, optional
+        Picks the statute, as in :func:`detect_pii`.
+    backend : str
+        ``"auto"``, ``"basic"`` or ``"gliner2-pii"``, as in :func:`detect_pii`.
+    method : str
+        ``"statute"`` (default) lets the pack decide per category: NDPA masks
+        a national id and tokenises a phone. ``"mask"``, ``"token"`` and
+        ``"drop"`` apply one rendering to every governed span; the citations
+        stay the statute's.
+    statute : str, optional
+        A statute pack by name, instead of the jurisdiction's own.
+    salt : str
+        Keys the tokens, so two deployments never mint the same token for the
+        same value.
+    store : Ledger, optional
+        Records the decision in this ledger under its ``decision_id``.
+    judge : LLMConfig or callable, optional
+        A language model that says whose each detail is: a person's, an
+        organisation's, or neither. An :class:`arche.llm.LLMConfig`, or a
+        callable from chat messages to the model's text. ``None`` (default)
+        asks no model. **Unless it is an Ollama on this machine, the model is
+        sent the text before it is masked.** What it changed is in
+        ``Deidentified.judged``. A judged decision can be stored but not
+        replayed: a model may answer differently tomorrow. See
+        :mod:`arche.detect.judge`.
+
+    Returns
+    -------
+    Deidentified
+        The masked text, what was found, what was done to each span, and the
+        decision's id.
+
+    Examples
+    --------
+    >>> from arche import deidentify
+    >>> deidentify("Call me on 0803 555 7890.", "NG", backend="basic", method="mask").text
+    'Call me on [PHONE].'
     """
     if method not in METHODS:
         raise ValueError(f"method must be one of {METHODS}, got {method!r}")
-    pipe, source = _pipeline(text, jurisdiction, statute, backend)
+    pipe, source = _pipeline(text, jurisdiction, statute, backend, judge)
     if salt:
         pipe.tokenize_salt = salt
     result: Result = pipe.process(text)
@@ -234,6 +295,10 @@ def deidentify(text: str, jurisdiction: str | None = None, *, backend: str = "au
         "method": method,
         **source,
     }
+    judged = dict(result.metadata.get("judge") or {})
+    changes = tuple(judged.pop("changes", ()))
+    if judged:
+        pins["judge"] = judged
     by_id = {o.detection_id: o for o in outcomes}
     spans = [
         {"category": d.category, "start": d.start, "end": d.end,
@@ -244,7 +309,7 @@ def deidentify(text: str, jurisdiction: str | None = None, *, backend: str = "au
     ]
     decision_id = content_hash(
         {"schema": "arche.deidentify.v1", "document": result.document_hash,
-         "spans": spans, "pins": pins},
+         "spans": spans, "pins": pins, **({"judged": list(changes)} if judged else {})},
         prefix="red",
     )
     deid = Deidentified(
@@ -259,6 +324,7 @@ def deidentify(text: str, jurisdiction: str | None = None, *, backend: str = "au
         method=method,
         pins=pins,
         coverage=coverage(pipe),
+        judged=changes,
     )
     if store is not None:
         store.record_deidentify(
@@ -268,7 +334,7 @@ def deidentify(text: str, jurisdiction: str | None = None, *, backend: str = "au
             # under any key -- only the token text differs -- so a replay
             # reproduces the decision with an ephemeral key.
             call={"jurisdiction": jurisdiction, "backend": backend, "method": method,
-                  "statute": statute},
+                  "statute": statute, "judge": judge},
         )
     return deid
 

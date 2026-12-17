@@ -140,7 +140,8 @@ def test_the_redaction_covers_what_the_model_proposed(fake_pii_model):
 def test_an_unmapped_label_is_dropped_not_invented(fake_pii_model):
     result = Pipeline(jurisdiction="NG", backend="gliner2-pii").process(TEXT)
     found = [d for d in result.detections if "zq_2026" in d.text]
-    assert all(d.detector.startswith("rule:") for d in found)  # the rules read it; the model's label is dropped
+    # the rules read it; the model's label is dropped
+    assert all(d.detector.startswith("rule:") for d in found)
     assert "username" in UNMAPPED and "username" not in CATEGORY_FOR_LABEL
 
 

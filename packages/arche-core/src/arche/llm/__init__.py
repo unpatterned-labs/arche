@@ -70,6 +70,7 @@ class LLMConfig:
         falls back to ``http://localhost:11434``.
     temperature : float
         Sampling temperature, 0.0 to 2.0. ``0.0`` (default) for repeatable runs.
+        Not sent to Anthropic, whose API refuses it.
     max_tokens : int
         Longest answer, in tokens (``num_predict`` for Ollama).
     timeout : float
