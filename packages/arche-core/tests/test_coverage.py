@@ -176,7 +176,7 @@ class TestNigeriaIsPartialToo:
         assert report["verdict"] == "partial"
 
     @pytest.mark.parametrize("category", [
-        "PII-7-FINGERPRINT_REF", "PII-7-FACE_TEMPLATE", "PII-6-BIOMETRIC", "PII-8-PASSWORD",
+        "PII-7-FINGERPRINT_REF", "PII-7-FACE_TEMPLATE", "PII-6-BIOMETRIC",
     ])
     def test_the_sensitive_categories_are_named_as_uncovered(self, report, category):
         assert category in report["uncovered"]

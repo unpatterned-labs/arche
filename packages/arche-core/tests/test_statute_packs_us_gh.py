@@ -74,7 +74,7 @@ def ghana():
 
 
 def test_ghana_v02_cites_the_special_data_section_not_consent(ghana):
-    assert ghana.version == "v0.2"
+    assert ghana.version == "v0.3"
     for category in ("PII-6-HEALTH", "PII-6-RELIGION", "PII-6-RACE", "PII-6-TRADE_UNION",
                      "PII-6-POLITICAL_AFFILIATION", "PII-6-CRIMINAL_RECORD"):
         _, reference, _ = ghana.action_for(category)

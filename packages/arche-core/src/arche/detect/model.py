@@ -28,6 +28,7 @@ missing install under ``backend="auto"`` runs the rules alone and says so.
 
 from __future__ import annotations
 
+import re
 import warnings
 from collections.abc import Sequence
 
@@ -62,8 +63,9 @@ CATEGORY_FOR_LABEL: dict[str, str] = {
 }
 
 #: Labels the model knows that arche deliberately does not turn into a
-#: detection: usernames and account ids are identifiers of an account, not of
-#: a person, and the date labels other than date of birth are not personal
+#: detection: a username is read by rule, after its label
+#: (:mod:`arche.detect.records.access`), account ids identify an account, and
+#: the date labels other than date of birth are not personal
 #: data on their own. Listed so the omission is a decision, not an oversight.
 UNMAPPED: tuple[str, ...] = (
     "username", "account_id", "sensitive_account_id",
@@ -174,6 +176,22 @@ def _plausible(label: str, text: str) -> bool:
         digits = "".join(ch for ch in text if ch.isdigit())
         stripped = text.strip()
         return len(digits) >= 9 or stripped.startswith(("+", "0"))
+    if label == "person" and " " not in text.strip() and text.islower():
+        from arche.detect.names import _known
+
+        return text.strip() in _known()  # Pidgin "am" and "sabi" are not people
+    digits = sum(ch.isdigit() for ch in text)
+    if label in ("bank_account", "iban", "payment_card", "account_number", "card_number"):
+        return digits >= 6  # a bank's or a hospital's name is not an account
+    if label in ("tax_id", "tax_number"):
+        return digits >= 8
+    if label in ("national_id_number", "government_id", "drivers_license_number", "license_number"):
+        return digits >= 4
+    if label == "password":
+        return bool(digits or re.search(r"[^\w\s]", text)) and " " not in text.strip()
+    if label == "date_of_birth":
+        # a year, or a day and a month, is no birth date
+        return len(re.findall(r"\d+", text)) >= 2 and digits >= 4
     return True
 
 

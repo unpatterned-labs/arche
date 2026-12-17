@@ -65,6 +65,11 @@ policy_mappings:
     action: mask
     tier: moderate
     statute_reference: "GDPR Art 4(1)"
+  PII-3-ORG_CONTACT:
+    action: retain
+    tier: low
+    statute_reference: "GDPR Recital 14 (data about legal persons)"
+    rationale: "A shared mailbox or switchboard (accounts@, reception). It reaches an organisation, not a person."
   PII-8-URL_OTHER:
     action: retain
     tier: low

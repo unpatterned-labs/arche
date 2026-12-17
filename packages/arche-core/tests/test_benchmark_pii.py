@@ -52,8 +52,8 @@ def test_basic_scores_the_validated_categories_perfectly(harness, rows):
     cats = report["categories"]
     assert cats["PII-3-EMAIL"]["recall"] == 1.0
     assert cats["PII-2-NIN"]["recall"] == 1.0
-    # No detector for these in the base install: the recall says so, at zero.
-    assert cats["PII-8-PASSWORD"]["recall"] == 0.0
+    # A labelled password is found by rule when it holds a digit; letters alone are not.
+    assert 0.0 < cats["PII-8-PASSWORD"]["recall"] < 1.0
     assert set(report["names_by_pool"]) <= {"lexicon", "heldout"}
 
 

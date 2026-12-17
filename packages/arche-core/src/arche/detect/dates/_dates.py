@@ -53,7 +53,8 @@ _MDY_TEXT = re.compile(
 #: friends make it a birth date; the rest name an event in a person's care.
 _CUE = re.compile(
     r"(?i)\b(?:(?P<birth>d\.?o\.?b\b\.?|date\s+of\s+birth|birth\s*date|birthday|born(?:\s+on)?"
-    r"|b\.(?=\s*\d))"
+    r"|b\.(?=\s*(?:\d|$))|tarehe\s+ya\s+kuzaliwa|ranar\s+haihuwa|geboortedatum|gebore"
+    r"|usuku\s+lokuzalwa|ojo\s+ibi|alizaliwa|nilizaliwa)"
     r"|(?P<death>d\.?o\.?d\b\.?|date\s+of\s+death|died(?:\s+on)?|deceased|death)"
     r"|(?P<admission>admitted|admission(?:\s+date)?|date\s+of\s+admission|adm\b\.?)"
     r"|(?P<discharge>discharged|discharge(?:\s+date)?|date\s+of\s+discharge|d/c)"
@@ -69,6 +70,13 @@ _DOC_CUE = re.compile(
     r"|(?<!of\s)date)\b\s*(?:date\b)?\s*[:#-]?\s*$"
 )
 _WINDOW = 25
+#: A birth cue reaches further when nothing but plain words lie between it and the date.
+_FAR = re.compile(
+    r"(?i)\b(?:d\.?o\.?b|date\s+of\s+birth|birth\s*date|birthday)\b"
+    r"(?:(?!\b(?:review|update|record|admit|seen|sign|issue|join|start|since|last|on)\w*\b)[^,;\n\d]){0,40}$"
+)
+_BIRTH_HEADING = re.compile(r"(?i)^(?:d\.?o\.?b\.?|date[ _]of[ _]birth|birth[ _]?date|birthday"
+                            r"|born)$")
 
 
 def _year2(yy: int, ref: int) -> int:
@@ -166,6 +174,11 @@ def detect_calendar_dates(
         if _valid(y, mo, d):
             add(m, y, mo, d, "Month D, YYYY", "MDY", False)
 
+    # A date under a birth-date heading in pasted CSV is one, with no cue beside it.
+    from arche.detect._base import csv_column
+
+    born = [(s, e) for _, s, e in csv_column(text, _BIRTH_HEADING)]
+
     # One detection per region: the earliest, then longest, candidate wins.
     found.sort(key=lambda f: (f[0], -f[1]))
     out: list[Detection] = []
@@ -174,6 +187,10 @@ def detect_calendar_dates(
         if start < last_end:
             continue
         event, document = _context(text, start, last_end)
+        if event is None and _FAR.search(text[max(last_end, start - 70):start]):
+            event = "birth"
+        if any(s <= start and end <= e for s, e in born):
+            event = "birth"
         if extra["two_digit_year"] and event is None:
             continue
         if document and event is None:

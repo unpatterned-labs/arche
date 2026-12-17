@@ -39,7 +39,7 @@ def test_envelope_from_pipeline_result_round_trip():
     # The pack stores ``version: v1.0``; the envelope must not prefix a second
     # ``v``. This assertion previously pinned the malformed ``@vv1.0`` form,
     # locking the bug in rather than catching it.
-    assert envelope.statute == "NDPA-2023@v1.0"
+    assert envelope.statute == "NDPA-2023@v1.1"
     assert envelope.schema_version == "arche+envelope/v1"
     assert len(envelope.detections) == len(result.detections)
     assert len(envelope.policy_outcomes) == len(result.policy_outcomes)
@@ -70,7 +70,7 @@ def test_envelope_from_dict_round_trip():
         issued_at="2026-06-02T00:00:00+00:00",
         purpose="audit_export",
         jurisdiction="NG",
-        statute="NDPA-2023@v1.0",
+        statute="NDPA-2023@v1.1",
     )
     d = e.to_dict()
     hydrated = ArcheSignedDocument.from_dict(d)

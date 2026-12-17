@@ -358,6 +358,17 @@ class Pipeline:
             if proposals:
                 detections = merge(detections, proposals)
 
+        # 1b. Whose is each one? A shared mailbox, a switchboard and a company's
+        #     number are an organisation's, and the pack treats them as such.
+        if detections:
+            from arche.detect.owner import settle_owners
+
+            detections = settle_owners(text, detections, jurisdiction=self.jurisdiction)
+            if "names" in self.effective_detectors():
+                from arche.detect.names import repeat_names
+
+                detections = repeat_names(text, detections)
+
         # 2. Statute-aware enrichment (Lane A 1B, 2026-05-22 detection-first
         # reposition). When a statute is loaded, walk each Detection and
         # populate sensitivity_tier + regulatory_citation from the statute
@@ -565,6 +576,9 @@ class Pipeline:
                 # arche.addr.Address dataclass to canonical Detection with
                 # street/city/region/country in metadata (Lane A7 from the
                 # 2026-05-22 eng review §1 issue 6 locked decision).
+                # Homes told in words, by label, code or coordinates run beside it.
+                from arche.detect.locations.described import detect_described
+                results.extend(detect_described(text, self.jurisdiction))
                 try:
                     from arche.addr import parse_addresses
                     for addr in parse_addresses(text):
@@ -612,7 +626,12 @@ class Pipeline:
                 # MRN, health-plan id, VIN, device id; URLs that name a person
                 # (PII-8-URL) apart from those that do not (PII-8-URL_OTHER).
                 from arche.detect.records import detect_record_ids
-                results.extend(detect_record_ids(text))
+                found = [(r.start, r.end) for r in results if hasattr(r, "id_type")]
+                results.extend(
+                    d for d in detect_record_ids(text, self.jurisdiction)
+                    if d.category != "PII-2-PASSPORT"
+                    or not any(s < d.end and d.start < e for s, e in found)
+                )
             elif pkg == "financial":
                 # IBANs (mod-97), cards (Luhn), sort codes and labelled account numbers: every
                 # statute pack governs PII-5-BANK_ACCOUNT and PII-5-CARD, and only a model

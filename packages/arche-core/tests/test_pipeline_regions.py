@@ -87,12 +87,12 @@ def test_emails_are_in_the_default_detectors():
     assert "emails" in Pipeline(jurisdiction="DE").detector_packages
 
     p = Pipeline(jurisdiction="DE")
-    result = p.process("Kontakt: sales@firma.de")
+    result = p.process("Kontakt: anna.weber@firma.de")
     emails = [d for d in result.detections if d.category == "PII-3-EMAIL"]
     assert len(emails) == 1
     assert emails[0].regulatory_citation and "GDPR" in emails[0].regulatory_citation
     # and it must actually leave the output
-    assert "sales@firma.de" not in result.redacted_text
+    assert "anna.weber@firma.de" not in result.redacted_text
 
 
 def test_narrowing_detectors_still_opts_out():

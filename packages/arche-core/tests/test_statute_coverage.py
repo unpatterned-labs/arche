@@ -37,9 +37,7 @@ from arche.policy import list_available_statutes, load_statute
 MODEL_ONLY: dict[str, str] = {
     "PII-2-DRIVERS_LICENCE": "licence numbers outside NG (NG_DRIVERS is a rule)",
     "PII-2-NATIONAL_ID": "national ids outside ZA (ZA_ID is a rule)",
-    "PII-2-PASSPORT": "passports outside ZA (ZA_PASSPORT is a rule)",
     "PII-2-TIN": "generic tax ids outside NG/GH (those packs have rules)",
-    "PII-8-PASSWORD": "secrets and credentials",
 }
 
 #: Governed by at least one pack, emitted by nothing in arche. The honest gap.

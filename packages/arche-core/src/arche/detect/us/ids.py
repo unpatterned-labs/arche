@@ -117,6 +117,11 @@ _NPI_CUE = _cue(r"npi|national\s+provider(?:\s+id(?:entifier)?)?")
 # separator, so the caller can tell a formatted number from a bare run.
 _SSN_SHAPE = re.compile(r"(?<![\d-])(\d{3}([- ]?)\d{2}\2\d{4})(?![\d-])")
 
+def _validate_us_passport(text: str) -> tuple[bool, dict]:
+    """A US passport number: nine digits, or a letter and eight. No check digit."""
+    return bool(re.fullmatch(r"[A-Z]?\d{8,9}", text)) and len(text) == 9, {}
+
+
 #: ``cue``: the label regex; ``cue_required``: ``"always"``, or ``"bare"``
 #: when a formatted number stands on its own and only a bare run needs a label.
 US_PATTERNS: dict[str, dict] = {
@@ -151,6 +156,16 @@ US_PATTERNS: dict[str, dict] = {
         "cue_required": "bare",
         "base_confidence": 0.85,
     },
+    "US_PASSPORT": {
+        "country": "US",
+        "id_type": "PASSPORT",
+        "description": "US passport number: nine digits or a letter and eight, after its label",
+        "pattern": re.compile(r"(?<![\w-])([A-Z]?\d{8,9})(?![\w-])"),
+        "validator": _validate_us_passport,
+        "cue": _cue(r"passport(?:\s*(?:number|no|num|#))?"),
+        "cue_required": "always",
+        "base_confidence": 0.85,
+    },
     "US_EIN": {
         "country": "US",
         "id_type": "EIN",
@@ -175,7 +190,7 @@ def detect_us_ids(text: str) -> list[NationalID]:
     # The checksummed, always-labelled NPI first; then the SSN before the
     # ITIN (disjoint by area) and the EIN, which only a label separates from
     # a bare SSN.
-    for key in ("US_NPI", "US_SSN", "US_ITIN", "US_EIN"):
+    for key in ("US_NPI", "US_PASSPORT", "US_SSN", "US_ITIN", "US_EIN"):
         spec = US_PATTERNS[key]
         for m in spec["pattern"].finditer(text):
             span = (m.start(1), m.end(1))

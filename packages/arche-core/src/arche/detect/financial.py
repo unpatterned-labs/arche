@@ -37,6 +37,14 @@ _NOT_A_CARD = re.compile(r"(?i)\b(?:order|invoice|inv|ref|reference|po|sku|model
                          r"tracking|isbn)\b[^0-9\n]{0,15}$")
 _CARD_CUE = re.compile(r"(?i)\b(?:card|visa|mastercard|amex|credit|debit|pan)\b[^0-9\n]{0,20}$")
 _SORT_CODE = re.compile(r"(?i)\bsort[ -]?code\s*:?\s*(\d{2}[- ]?\d{2}[- ]?\d{2})\b")
+#: "Savanna Bank 62 4418 0937 5", "his till, 5591083".
+_AT_BANK = re.compile(r"\b[Bb]ank[ ,:]{1,3}(\d(?:[ -]?\d){8,15})(?![\d-])")
+_TILL = re.compile(r"(?i)\b(?:his|her|my)\s+till\b[^\d\n]{0,15}(\d{5,8})\b")
+#: Four groups of four beside a card word: a card, even with a digit misread.
+_CARD_GROUPS = re.compile(r"(?<![\d-])([2-6]\d{3}([ -])\d{4}\2\d{4}\2\d{4})(?![\d-])")
+_CARD_WORD = re.compile(r"(?i)\b(?:card|kaart|kadi|visa|mastercard|verve|debit|credit|cvv|cvc)\b")
+_CVV = re.compile(r"(?i)\b(?:cvv2?|cvc2?|cv2|card\s+security\s+code|security\s+code)\s*(?:is"
+                  r"|no\.?|:|#)?\s*(\d{3,4})\b")
 _ACCOUNT = re.compile(
     r"(?i)\b(?:account|acct|a/c|nuban)(?:\s+(?:no|number|num|#))?\.?\s*(?::|#|-)?\s*"
     r"(\d(?:[ -]?\d){7,17})\b"
@@ -131,10 +139,27 @@ def detect_financial(text: str) -> list[Detection]:
             out.append(_det("account_number", "PII-5-BANK_ACCOUNT", m, 1, 0.9,
                             "rule:account_number"))
             taken.append(m.span(1))
+    for pattern in (_AT_BANK, _TILL):
+        for m in pattern.finditer(text):
+            if free(*m.span(1)) and not luhn_valid(m.group(1)):
+                out.append(_det("account_number", "PII-5-BANK_ACCOUNT", m, 1, 0.8,
+                                "rule:account_number"))
+                taken.append(m.span(1))
     for m in _CARD.finditer(text):
         if card_shape(m.group(1), text[max(0, m.start(1) - 40):m.start(1)]) \
                 and free(*m.span(1)):
             out.append(_det("card", "PII-5-CARD", m, 1, 0.95, "rule:card_luhn"))
+            taken.append(m.span(1))
+    for m in _CARD_GROUPS.finditer(text):
+        around = text[max(0, m.start() - 40):m.start()] + " " + text[m.end():m.end() + 30]
+        if free(*m.span(1)) and _CARD_WORD.search(around) \
+                and not _NOT_A_CARD.search(text[max(0, m.start() - 40):m.start()]):
+            out.append(_det("card_labelled", "PII-5-CARD", m, 1, 0.8, "rule:card_labelled"))
+            taken.append(m.span(1))
+    for m in _CVV.finditer(text):
+        if free(*m.span(1)):
+            out.append(_det("card_security_code", "PII-5-CARD", m, 1, 0.9,
+                            "rule:card_security_code"))
             taken.append(m.span(1))
     out.sort(key=lambda d: d.start)
     return out

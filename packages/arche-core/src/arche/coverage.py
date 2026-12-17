@@ -60,9 +60,9 @@ if TYPE_CHECKING:  # pragma: no cover
 # fails if one emits a category not claimed here.
 CROSS_CUTTING_CATEGORIES: dict[str, frozenset[str]] = {
     "names": frozenset({"PII-1-NAME"}),
-    "emails": frozenset({"PII-3-EMAIL"}),
+    "emails": frozenset({"PII-3-EMAIL", "PII-3-ORG_CONTACT"}),
     "locations": frozenset({"PII-4-LOCATION"}),
-    "addr": frozenset({"PII-4-ADDRESS"}),
+    "addr": frozenset({"PII-4-ADDRESS", "PII-4-GPS_COORDINATES"}),
     "ip": frozenset({"PII-8-IP_ADDRESS"}),
     "digital_id": frozenset({"PII-2-DID", "PII-5-CRYPTO_WALLET"}),
     "core": frozenset({"PII-3-PHONE"}),
@@ -75,7 +75,10 @@ CROSS_CUTTING_CATEGORIES: dict[str, frozenset[str]] = {
                           "PII-6-SEXUAL_ORIENTATION", "PII-6-POLITICAL_AFFILIATION",
                           "PII-6-TRADE_UNION"}),
     "records": frozenset({"PII-2-MRN", "PII-2-HEALTH_PLAN_ID", "PII-8-VEHICLE_ID",
-                          "PII-8-DEVICE_ID", "PII-8-URL", "PII-8-URL_OTHER"}),
+                          "PII-8-DEVICE_ID", "PII-8-URL", "PII-8-URL_OTHER",
+                          "PII-8-LOGIN", "PII-8-PASSWORD", "PII-8-SESSION_TOKEN",
+                          "PII-3-SOCIAL_HANDLE", "PII-3-MESSAGING_HANDLE",
+                          "PII-2-BUSINESS_NAME", "PII-2-PASSPORT", "PII-2-PVC"}),
 }
 
 # Country ID packs, and where each keeps its pattern table. The categories are
