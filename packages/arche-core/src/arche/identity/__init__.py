@@ -47,12 +47,14 @@ from arche.identity._adapters import (
 from arche.identity._base import (
     Assertion,
     IdentityGraph,
+    Link,
     MemoryGraph,
     Name,
     Reference,
     normalise_name,
 )
 from arche.identity._checks import former_holders, name_checks, name_key
+from arche.identity._facts import facts_about, load_graph
 from arche.identity._hashed import HashedNames, bundled_artists, name_forms
 
 __all__ = [
@@ -60,16 +62,19 @@ __all__ = [
     "Assertion",
     "HashedNames",
     "IdentityGraph",
+    "Link",
     "MemoryGraph",
     "Name",
     "Reference",
     "bundled_artists",
+    "facts_about",
     "former_holders",
     "from_cypher",
     "from_duckdb",
     "from_oxigraph",
     "from_rdf_file",
     "from_triples",
+    "load_graph",
     "name_checks",
     "name_forms",
     "name_key",

@@ -136,6 +136,8 @@ class TestRecord:
 
     def test_a_wrong_judge_fails_before_any_text_is_read(self):
         with pytest.raises(TypeError, match="LLMConfig"):
+            mask(WARD, 42)
+        with pytest.raises(ValueError, match="provider/model"):
             mask(WARD, "qwen2.5")
 
 

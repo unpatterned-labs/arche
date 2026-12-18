@@ -681,7 +681,7 @@ class TestPublicSurface:
         """The two lists must not drift apart."""
         import arche.llm as llm
 
-        assert set(llm._LAZY) | {"LLMConfig"} == set(llm.__all__)
+        assert set(llm._LAZY) | {"LLMConfig", "as_config"} == set(llm.__all__)
 
     def test_unknown_attribute_still_raises(self):
         import arche.llm as llm

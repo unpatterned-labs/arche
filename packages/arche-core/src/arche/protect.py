@@ -197,7 +197,7 @@ def detect_pii(text: str, jurisdiction: str | None = None, *, backend: str = "au
         alone otherwise; ``"basic"`` is the rules alone.
     statute : str, optional
         A statute pack by name, instead of the jurisdiction's own.
-    judge : LLMConfig or callable, optional
+    judge : str, LLMConfig or callable, optional
         A language model that says whose each detail is, as in
         :func:`deidentify`. ``None`` (default) asks no model.
 
@@ -243,9 +243,10 @@ def deidentify(text: str, jurisdiction: str | None = None, *, backend: str = "au
         same value.
     store : Ledger, optional
         Records the decision in this ledger under its ``decision_id``.
-    judge : LLMConfig or callable, optional
+    judge : str, LLMConfig or callable, optional
         A language model that says whose each detail is: a person's, an
-        organisation's, or neither. An :class:`arche.llm.LLMConfig`, or a
+        organisation's, or neither. ``"ollama/qwen2.5:7b-instruct"``, an
+        :class:`arche.llm.LLMConfig`, or a
         callable from chat messages to the model's text. ``None`` (default)
         asks no model. **Unless it is an Ollama on this machine, the model is
         sent the text before it is masked.** What it changed is in
@@ -267,6 +268,10 @@ def deidentify(text: str, jurisdiction: str | None = None, *, backend: str = "au
     """
     if method not in METHODS:
         raise ValueError(f"method must be one of {METHODS}, got {method!r}")
+    if judge is not None:  # a string is not stored as a replayable argument
+        from arche.llm import as_config
+
+        judge = as_config(judge)
     pipe, source = _pipeline(text, jurisdiction, statute, backend, judge)
     if salt:
         pipe.tokenize_salt = salt

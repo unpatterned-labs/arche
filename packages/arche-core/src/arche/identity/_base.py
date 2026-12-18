@@ -61,6 +61,22 @@ class Assertion:
     decided_by: str | None = None
 
 
+@dataclass(frozen=True)
+class Link:
+    """A fact between two entities, or an entity and a place: ``a`` ``kind`` ``b``.
+
+    ``kind`` is ``owns`` (``a`` owns or controls ``b``) or ``located_at`` (``b`` is a place id,
+    such as a postcode); other kinds are kept and pinned but not yet read.
+    """
+
+    a: str
+    b: str
+    kind: str
+    source: str | None = None
+    valid_from: str | None = None
+    valid_until: str | None = None
+
+
 @runtime_checkable
 class IdentityGraph(Protocol):
     """The reads :func:`arche.resolve.reconcile` makes of an identity graph."""
@@ -98,7 +114,7 @@ class MemoryGraph:
     """
 
     def __init__(self, names: Iterable[Name] = (), references: Iterable[Reference] = (),
-                 assertions: Iterable[Assertion] = ()) -> None:
+                 assertions: Iterable[Assertion] = (), links: Iterable[Link] = ()) -> None:
         self._names = sorted(set(names), key=lambda n: (n.entity_id, n.kind != "primary",
                                                         n.name, repr(n)))
         self._references = sorted(set(references), key=lambda r: (r.reference_id, r.entity_id))
@@ -122,6 +138,12 @@ class MemoryGraph:
         self._entity_of: dict[str, set[str]] = defaultdict(set)
         for r in self._references:
             self._entity_of[r.reference_id].add(r.entity_id)
+        self._links = sorted(set(links), key=lambda x: (x.a, x.kind, x.b, repr(x)))
+        self._linked: dict[str, list[Link]] = defaultdict(list)
+        for x in self._links:
+            self._linked[x.a].append(x)
+            if x.b != x.a:
+                self._linked[x.b].append(x)
         self._about: dict[str, list[Assertion]] = defaultdict(list)
         for x in self._assertions:
             self._about[x.a].append(x)
@@ -148,11 +170,18 @@ class MemoryGraph:
                        if x.a in wanted and x.b in wanted},
                       key=lambda x: (x.a, x.b, x.relation))
 
+    def links_of(self, node: str) -> list[Link]:
+        """Every link with ``node`` at either end."""
+        return list(self._linked.get(node, ()))
+
     def facts(self) -> dict[str, list[dict[str, Any]]]:
         """Everything the graph holds, as plain rows (what the pin hashes)."""
-        return {"names": [asdict(n) for n in self._names],
-                "references": [asdict(r) for r in self._references],
-                "assertions": [asdict(x) for x in self._assertions]}
+        out = {"names": [asdict(n) for n in self._names],
+               "references": [asdict(r) for r in self._references],
+               "assertions": [asdict(x) for x in self._assertions]}
+        if self._links:  # a graph without links pins as it always did
+            out["links"] = [asdict(x) for x in self._links]
+        return out
 
     def pin(self) -> str:
         from arche.ids import content_hash
@@ -160,4 +189,5 @@ class MemoryGraph:
         return "identity@" + content_hash(self.facts(), prefix="ig").split(":")[-1]
 
     def __len__(self) -> int:
-        return len(self._names) + len(self._references) + len(self._assertions)
+        return (len(self._names) + len(self._references) + len(self._assertions)
+                + len(self._links))

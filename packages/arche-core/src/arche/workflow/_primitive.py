@@ -138,10 +138,10 @@ class Pipeline:
         Per-deployment salt for the ``tokenize`` policy action. Different
         salts across organizations prevent token re-identification leaks
         when redacted documents cross trust boundaries.
-    judge : LLMConfig or callable, optional
+    judge : str, LLMConfig or callable, optional
         A language model that says whose each detail is, after everything else
-        has run: an :class:`arche.llm.LLMConfig`, or a callable from chat
-        messages to the model's text. ``None`` (default) asks no model. Any
+        has run: ``"ollama/qwen2.5:7b-instruct"``, an :class:`arche.llm.LLMConfig`,
+        or a callable from chat messages to the model's text. ``None`` (default) asks no model. Any
         provider but a local Ollama is sent the text before it is masked; see
         :mod:`arche.detect.judge`.
     overlays : list of str, optional
@@ -194,7 +194,9 @@ class Pipeline:
 
         if judge is not None:  # a wrong type fails here, not at the first document
             from arche.detect.judge import describe as describe_judge
+            from arche.llm import as_config
 
+            judge = as_config(judge)
             describe_judge(judge)
         self.judge = judge
 

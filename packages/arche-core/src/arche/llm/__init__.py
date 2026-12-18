@@ -124,8 +124,40 @@ class LLMConfig:
             raise ValueError(f"timeout must be > 0, got {self.timeout}")
 
 
+def as_config(model: Any, *, timeout: float = 120.0) -> Any:
+    """A model as arche's options take it: ``"provider/model"``, an LLMConfig or a callable.
+
+    Parameters
+    ----------
+    model : str, LLMConfig or callable
+        The short form is for the common case: ``"ollama/qwen2.5:7b-instruct"``,
+        ``"anthropic/claude-haiku-5-5"``, ``"openai/gpt-5-mini"``. Anything else is
+        returned as it is.
+    timeout : float
+        Seconds to wait for an answer, for the short form. A local model loads on its first call.
+
+    Returns
+    -------
+    LLMConfig or callable
+
+    Examples
+    --------
+    >>> from arche.llm import as_config
+    >>> as_config("ollama/qwen2.5:7b-instruct").provider
+    'ollama'
+    """
+    if isinstance(model, str):
+        provider, _, name = model.partition("/")
+        if not name:
+            raise ValueError("a model is 'provider/model', e.g. 'ollama/qwen2.5:7b-instruct'; "
+                             f"got {model!r}")
+        return LLMConfig(provider=provider, model=name, timeout=timeout)
+    return model
+
+
 __all__ = [
     "LLMConfig",
+    "as_config",
     # Declaration-driven extraction (LLM lane).
     "DeclaredExtraction",
     "build_messages",
