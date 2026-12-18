@@ -1213,8 +1213,12 @@ def reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     before matching: each record finds its entity, by its id or by a name only
     one entity has, and gains that entity's names (former names, acronyms,
     pseudonyms) as ``names_field``; the graph's assertions between records in
-    the two lists join ``known``. The graph's content hash is pinned, and
-    ``result["identity_graph"]`` says how many records it placed and how.
+    the two lists join ``known``. After matching, a ``match`` made on a name
+    that another entity in the graph used to have (a company renamed, and its
+    old name taken by another) becomes ``review``, with ``graph_check`` naming
+    those entities; a pair a person settled as ``same`` is left alone. The
+    graph's content hash is pinned, and ``result["identity_graph"]`` says how
+    many records it placed and how, and how many matches it sent to review.
 
     ``known={"same": [...], "not_same": [...]}`` (EXPERIMENTAL) applies pairs
     a person or an official source has settled, each ``{"a": id, "b": id}``
@@ -1272,13 +1276,25 @@ def _reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
             id_field=kwargs.get("id_field", decl.id_field if decl is not None else "id"),
             name_field=kwargs.get("retrieve_field", "name"))
         extra_pins["identity_graph"] = graph_summary["pin"]
+        extra_pins["graph_checks"] = "name_changed_hands@1"
     if names_field is not None or known:
         result = _reconcile_names_known(list_a, list_b, comparators, entity=entity, tf=tf,
                                         decl=decl, names_field=names_field, known=known,
                                         extra_pins=extra_pins,
                                         false_merge_cost=false_merge_cost, **kwargs)
         if graph_summary is not None:
-            result["identity_graph"] = graph_summary
+            from arche.identity._checks import check_matches
+            from arche.ids import edge_decision_id
+
+            sent = check_matches(graph, result["matches"], list_a, list_b,
+                                 id_field=graph_summary["id_field"],
+                                 name_field=graph_summary["name_field"])
+            for edge in result["matches"]:
+                if "graph_check" in edge:
+                    edge["decision_id"] = edge_decision_id(edge, result["pins"])
+            result["identity_graph"] = {
+                **{k: v for k, v in graph_summary.items() if k not in ("id_field", "name_field")},
+                "sent_to_review": sent}
         return result
     # Read early: the token-frequency work below is arche's own scoring input,
     # and a backend that does not consume it must not pin one. Splink applies

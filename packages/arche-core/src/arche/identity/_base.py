@@ -109,11 +109,16 @@ class MemoryGraph:
                                  f"got {x.relation!r}")
         self._by_entity: dict[str, list[Name]] = defaultdict(list)
         self._by_norm: dict[str, set[str]] = defaultdict(set)
+        self._by_key: dict[str, set[str]] = defaultdict(set)
+        from arche.identity._checks import name_key
+
         for n in self._names:
             self._by_entity[n.entity_id].append(n)
             key = normalise_name(n.name)
             if key:
                 self._by_norm[key].add(n.entity_id)
+            if loose := name_key(n.name):
+                self._by_key[loose].add(n.entity_id)
         self._entity_of: dict[str, set[str]] = defaultdict(set)
         for r in self._references:
             self._entity_of[r.reference_id].add(r.entity_id)
@@ -127,6 +132,10 @@ class MemoryGraph:
 
     def entities_named(self, name: str) -> list[str]:
         return sorted(self._by_norm.get(normalise_name(name), ()))
+
+    def entities_keyed(self, key: str) -> list[str]:
+        """Entities with a name whose :func:`arche.identity.name_key` is ``key``."""
+        return sorted(self._by_key.get(key, ()))
 
     def entity_of(self, reference_id: str) -> str | None:
         """The entity a reference is about; ``None`` if unknown or if the graph names two."""
