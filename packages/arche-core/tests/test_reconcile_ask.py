@@ -181,3 +181,46 @@ def test_deidentify_takes_a_short_judge_name():
     with pytest.raises(RuntimeError, match="Ollama"):
         deidentify("Call me on 0803 555 7890.", "NG", backend="basic",
                    judge="ollama/x")  # nothing listens on this machine's test port
+
+
+class _Record:
+    def __init__(self, row):
+        self.row = row
+
+    def values(self):
+        return list(self.row)
+
+
+class _Neo4jSession:
+    """Answers the default Cypher queries the way a Neo4j session's ``run`` would."""
+
+    LINKS = "MATCH (a:Entity)-[l:LINK]->(b) RETURN a.id, b.id, l.kind, l.source, l.from, l.until"
+
+    def run(self, query):
+        if "KNOWN_AS" in query:
+            rows = [("c1", "Hope Trust Ltd", "primary", None, None, None),
+                    ("c2", "Hope Trading Ltd", "primary", None, None, None)]
+        elif "REFERS_TO" in query:
+            rows = [("b1", "c1", None), ("b2", "c2", None)]
+        elif "LINK" in query:
+            rows = [("c1", "c2", "owns", "psc", "2020-01-01", None)]
+        else:
+            rows = []
+        return [_Record(r) for r in rows]
+
+
+def test_a_neo4j_session_with_ownership_links():
+    from arche.identity import from_cypher
+
+    g = from_cypher(_Neo4jSession(), queries={"links": _Neo4jSession.LINKS})
+    assert facts_about(g, "c2") == {"owned by": ["Hope Trust Ltd (since 2020-01-01)"]}
+    assert load_graph(_Neo4jSession()).entities_named("hope trust ltd") == ["c1"]
+
+
+def test_a_duckdb_connection_is_read_as_a_graph():
+    duckdb = pytest.importorskip("duckdb")
+    con = duckdb.connect()
+    con.execute("create table entity_names as select 'c1' as entity_id, 'Hope Trust' as name")
+    con.execute("create table entity_references as select 'b1' as reference_id, 'c1' as entity_id")
+    con.execute("create table assertions (a varchar, b varchar, relation varchar)")
+    assert load_graph(con).entity_of("b1") == "c1"

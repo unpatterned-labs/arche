@@ -90,8 +90,11 @@ def load_graph(source: Any) -> Any:
 
     Parameters
     ----------
-    source : IdentityGraph, dict, str or Path
-        A graph is returned as it is. A dict holds lists of rows under ``names``,
+    source : IdentityGraph, connection, dict, str or Path
+        A graph is returned as it is. An open connection is read once: a Neo4j session or a
+        Ladybug connection through :func:`from_cypher`, a DuckDB connection through
+        :func:`from_duckdb`, an Oxigraph store through :func:`from_oxigraph`, and an
+        ``rdflib.Graph`` through :func:`from_triples`. A dict holds lists of rows under ``names``,
         ``references``, ``assertions`` and ``links``, with the fields of :class:`Name`,
         :class:`Reference`, :class:`Assertion` and :class:`Link`. A path ending ``.json`` holds
         such a dict; ``.duckdb`` is read by :func:`from_duckdb`; ``.ttl``, ``.nt``, ``.rdf`` and
@@ -110,6 +113,24 @@ def load_graph(source: Any) -> Any:
     """
     if hasattr(source, "names_of") and hasattr(source, "pin"):
         return source
+    kind = type(source).__module__.split(".")[0].lstrip("_")
+    if kind == "duckdb":
+        from arche.identity._adapters import from_duckdb
+
+        return from_duckdb(source)
+    if kind == "rdflib":
+        from arche.identity._adapters import from_triples
+
+        return from_triples(source)
+    if kind == "pyoxigraph":
+        from arche.identity._adapters import from_oxigraph
+
+        return from_oxigraph(source)
+    if kind in ("neo4j", "kuzu", "real_ladybug", "ladybug") or (
+            hasattr(source, "run") and not isinstance(source, (str, Path, Mapping))):
+        from arche.identity._adapters import from_cypher
+
+        return from_cypher(source)
     if isinstance(source, Mapping):
         unknown = set(source) - {"names", "references", "assertions", "links"}
         if unknown:
@@ -139,4 +160,5 @@ def load_graph(source: Any) -> Any:
             return from_rdf_file(str(path))
         raise ValueError(f"cannot read an identity graph from {path.name}: "
                          "use .json, .duckdb or an RDF file")
-    raise TypeError(f"graph= takes a graph, a dict of rows or a path, not {type(source).__name__}")
+    raise TypeError("graph= takes a graph, an open connection, a dict of rows or a path, "
+                    f"not {type(source).__name__}")
