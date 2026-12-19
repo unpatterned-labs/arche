@@ -14,7 +14,7 @@ print(sorted(arche.describe()["verbs"]))
 ```
 
 ```text
-0.14.0
+0.15.0
 ['compare', 'dedupe', 'find', 'reconcile']
 ```
 

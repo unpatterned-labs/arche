@@ -4,6 +4,10 @@ All notable changes to `arche-core` are documented here. Format loosely follows 
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-18
+
+Scored once on held-out text, with results fixed before the run: personal-data masking on a sealed set of 200 texts (`backend="gliner2-pii"` 92.5% of personal details hidden and 7.7% of look-alikes masked; with `judge=` and a local Qwen2.5 7B 93.3% and 4.8%; both past the 90% and 10% marks); graph facts shown to a model, on 2,127 charities (wrong matches 88 to 43); the name-history check, on 30,159 charities (flagged matches wrong 23 times as often; asking a model about them did not pass, so they go to a person). Not yet scored on held-out text: the address-parser changes (81.5% on development data), place roles v2, and `ask=` with candidates from the engine's own review edges.
+
 ### Added
 - **`reconcile(..., ask=...)`: a language model settles what the engine left in review (EXPERIMENTAL, opt-in).** For each record with no match and a `review` edge, the model sees the record and up to ten candidates and answers one candidate, `none` or `not sure`. `ask` takes `"ollama/qwen2.5:7b-instruct"`, `"anthropic/claude-haiku-5-5"`, an `LLMConfig` or a callable. Edges it settled carry `asked`, `result["asked"]` counts the answers, and the model and its instructions are pinned; a batch decided this way is stored but not replayed. **Unless the model is an Ollama on this machine, the records are sent to its provider.**
 - **Graph facts for the model.** With `graph=` as well, each candidate is shown what the graph knows: former names, how many others share its address, and what it owns and is owned by (`arche.identity.facts_about`). In a test fixed before it ran, on 2,127 charities whose company has another name, these facts cut Claude Haiku 5.5's wrong matches from 88 to 43, with right 1,750 and 1,774. That test chose candidates by search and by postcode; `ask=` takes them from the engine's review edges.
