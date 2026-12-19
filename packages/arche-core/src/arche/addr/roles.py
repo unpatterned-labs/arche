@@ -101,6 +101,42 @@ _NEGATION_RE = re.compile(
     re.IGNORECASE,
 )
 
+# A trip that is not going ahead: planned, conditional, asked about, cancelled,
+# habitual in the past, or forbidden. A request ("can you send it to") is a trip.
+# A status word anywhere in the cue's own
+# clause makes an origin, destination or via abstain (role "unknown", evidence
+# "status:<word>"); a static location is untouched. A clause ends at a sentence
+# mark, a comma, or "and", "but", "so", "then" between clauses.
+_STATUS_RE = re.compile(
+    r"(?i)\b(?:used to|formerly|if|may|might|hopes? to|hoped to|plans?\b|planned|planning"
+    r"|intends? to|wants? to|wanted to|wish(?:es)? to|any chance|subject to|would like to"
+    r"|scrapped|discontinued|cancell?ed|called off|is off|was off|have since stopped|stopped"
+    r"|suspended|abandoned|no longer|on no account|under no circumstances|not permitted"
+    r"|nothing is to|must not|mustn'?t|should not|shouldn'?t|never|not|need a ride"
+    r"|no\b[^,.;?!]{0,60}\b(?:permitted|allowed)"
+    # A question for information is not a trip; a request ("can you bring it to") is.
+    r"|(?:do|does) (?:you|it|this|they|the \w+) (?:deliver|ship|send|go|travel|stop|fly|run)"
+    r"|is there (?:a|any) \w+ (?:to|for|from))\b")
+_CLAUSE_BREAK_RE = re.compile(r"[.;!?\n,]|\b(?:and|but|so|then)\b", re.IGNORECASE)
+
+
+_ROUTE_PLACE = (r"[A-Z][\w'’\-]*(?:\s+(?:[A-Z][\w'’\-]*|airport|station|depot))" + "{0,3}")
+_ROUTE_LINE_RE = re.compile(
+    r"(?:^|(?<=[.:;\n])|(?<=,))\s*(?P<a>" + _ROUTE_PLACE + r")"
+    r"(?P<sep>\s+(?:to|-|–|→|->|>)\s+)(?:the\s+)?(?P<b>" + _ROUTE_PLACE + r")(?=\s*(?:[,.;:\n]|$))")
+
+
+def _clause_of(text: str, start: int, end: int) -> str:
+    """The clause holding ``text[start:end]``, with a closing "?" kept."""
+    left = 0
+    for m in _CLAUSE_BREAK_RE.finditer(text, 0, start):
+        left = m.end()
+    m = _CLAUSE_BREAK_RE.search(text, end)
+    right = m.start() if m else len(text)
+    tail = "?" if m and m.group(0) == "?" else ""
+    return text[left:right] + tail
+
+
 # Confidence lookup: (cue_tier, span_tier) -> label. Ordinal labels, NOT
 # probabilities — nothing in arche multiplies them. Cue tier 0 (absent or
 # conflicting cue) structurally forces role="unknown".
@@ -176,6 +212,11 @@ class RolePack:
 
 
 _PACK_CACHE: dict[str, RolePack] = {}
+
+
+_ROUTE_RULE = RoleRule(id="route_line", kind="pair", roles=("origin", "destination"),
+                       cues=("to", "-"), priority=55,
+                       note="two places joined by 'to' or '-' at the start of a line")
 
 
 def load_role_pack(path: str | Path | None = None) -> RolePack:
@@ -631,26 +672,77 @@ class PlaceMentions(list):
 
 
 def extract_places(text: str, *, rules: RolePack | None = None,
-                   propose: Any = None) -> PlaceMentions:
+                   propose: Any = None, read: Any = None) -> PlaceMentions:
     """Extract place mentions from free text with their spatial role.
 
-    ``propose`` adds a language model: any callable taking the chat messages
-    and returning the model's text, or an :class:`arche.llm.LLMConfig`. The
-    model proposes places with a role and the cue word that decided it; every
-    proposal is verified against the text and the cue pack, and a role whose
-    cue cannot be found next to the place, or that the pack does not map, is
-    kept as ``unknown``. The rules' own committed roles always stand: a model
-    proposal only adds a place the rules did not find, or gives a role to one
-    they left ``unknown``. ``result.proposal`` keeps the model, prompt digest,
-    and every dropped or downgraded proposal.
+    A mention whose cues are absent or conflicting carries ``role="unknown"``
+    and floor confidence: the extractor abstains rather than guesses. Without
+    ``propose`` or ``read`` no model is called.
 
-    Returns mentions sorted by span start; spans never overlap. A mention
-    whose cues are absent or conflicting carries ``role="unknown"`` and floor
-    confidence — the extractor abstains rather than guesses. Every committed
-    role carries the cue text, its span, and the pack rule id that decided it.
+    Parameters
+    ----------
+    text : str
+        The text to read.
+    rules : RolePack or None
+        The cue pack. ``None`` loads the shipped one.
+    propose : callable, LLMConfig or None
+        Adds a language model: any callable taking the chat messages and
+        returning the model's text, or an :class:`arche.llm.LLMConfig`. The
+        model proposes places with a role and the cue word that decided it. A
+        role whose cue is not next to the place, or that the pack does not map,
+        is kept as ``unknown``. The rules' own committed roles always stand: a
+        proposal only adds a place the rules did not find, or gives a role to
+        one they left ``unknown``.
+    read : callable, LLMConfig or None
+        Experimental. Takes the same kinds of value and asks the model to
+        decide instead: it reads the whole text and gives each place a role and
+        whether the trip is going ahead. The rules and the cue pack are not
+        used. A place or deciding words not in the text word for word are
+        refused, and an origin, destination or via on a trip that is not going
+        ahead is ``unknown``. That the deciding words support the role is the
+        model's judgment, not a check. Not with ``propose`` or ``rules``.
+
+    Returns
+    -------
+    PlaceMentions
+        A list of :class:`PlaceMention` in text order; spans never overlap. A
+        role the rules committed carries its cue, the cue's span and the pack
+        rule that decided it. ``result.proposal`` keeps the model, the prompt
+        digest, and everything dropped or downgraded (``None`` without a model).
+
+    Raises
+    ------
+    ValueError
+        If the model's answer is not a JSON array, or ``read`` is given with
+        ``propose`` or ``rules``.
+
+    Examples
+    --------
+    >>> from arche import extract_places
+    >>> [(m.text, m.role) for m in extract_places("Deliver to 12 Allen Avenue, Ikeja.")]
+    [('12 Allen Avenue, Ikeja', 'destination')]
+
+    A model that reads the whole text (here a stand-in for a real one):
+
+    >>> def model(messages):
+    ...     return ('[{"text": "Temanu depot", "role": "origin", "status": "going",'
+    ...             ' "because": "Collect"}]')
+    >>> [(m.text, m.role) for m in extract_places("Collect 4 drums, Temanu depot.", read=model)]
+    [('Temanu depot', 'origin')]
     """
+    if read is not None and (propose is not None or rules is not None):
+        raise ValueError("read= decides without the rules: "
+                         "give it alone, not with propose= or rules=")
     if not text or not text.strip():
         return PlaceMentions()
+    if read is not None:
+        from arche.llm.spatial import _read_places
+
+        answer = _read_places(text, config=None if callable(read) else read,
+                              complete_fn=read if callable(read) else None)
+        found = PlaceMentions(answer.mentions)
+        found.proposal = answer
+        return found
     pack = rules or load_role_pack()
 
     spans = _detect_spans(text)
@@ -701,6 +793,32 @@ def extract_places(text: str, *, rules: RolePack | None = None,
     bindings: dict[int, list[_Binding]] = {i: [] for i in range(len(spans))}
     consumed: set[int] = set()
 
+    # Route lines: two places joined by "to", "-" or an arrow at the start of a
+    # line or clause ("Goaso to Tema.", "Upington - De Aar, 9 boxes"). The first
+    # is the origin, the second the destination; no cue word precedes either.
+    for m in _ROUTE_LINE_RE.finditer(text):
+        idx = []
+        for g in ("a", "b"):
+            a0, a1 = m.span(g)
+            hit = next((i for i, sp in enumerate(spans) if sp.start <= a0 < sp.end
+                        or a0 <= sp.start < a1), None)
+            if hit is None:
+                if any(sp.tier == 2 and sp.start < a1 and a0 < sp.end for sp in spans):
+                    break
+                spans.append(_Span(a0, a1, tier=0))
+                hit = len(spans) - 1
+            idx.append(hit)
+        if len(idx) < 2 or idx[0] == idx[1]:
+            continue
+        sep = m.span("sep")
+        roles_ab = ("origin", "destination")
+        if _STATUS_RE.search(_clause_of(text, m.start("a"), m.end("b"))):
+            roles_ab = ("unknown", "unknown")
+        sep_text = text[sep[0]:sep[1]]
+        for i, role in zip(idx, roles_ab, strict=True):
+            bindings.setdefault(i, []).append(_Binding(
+                role, _ROUTE_RULE, sep_text, sep, sep_text.strip().lower(), 2))
+
     # Pair frames first ("between A and B") — they claim two spans at once.
     # The A slot prefers a licensable phrase directly after the cue over a
     # farther known span ("transfers between Tema and Kumasi": Tema may not
@@ -738,6 +856,9 @@ def extract_places(text: str, *, rules: RolePack | None = None,
             b_idx = len(spans) - 1
         tier_a = _gap_tier(text, occ.end, spans[a_idx].start, pack) or 1
         role_a, role_b = occ.rule.roles
+        if _STATUS_RE.search(_clause_of(text, occ.start, spans[b_idx].end)):
+            role_a = "unknown" if role_a in ("origin", "destination", "via") else role_a
+            role_b = "unknown" if role_b in ("origin", "destination", "via") else role_b
         bindings.setdefault(a_idx, []).append(_Binding(
             role_a, occ.rule, text[occ.start:occ.end],
             (occ.start, occ.end), occ.phrase, tier_a,
@@ -763,6 +884,9 @@ def extract_places(text: str, *, rules: RolePack | None = None,
         role = occ.rule.roles[0]
         if _NEGATION_RE.search(text[max(0, occ.start - 24):occ.start]):
             role = "unknown"  # the sentence cancels the role it names
+        elif role in ("origin", "destination", "via") and _STATUS_RE.search(
+                _clause_of(text, occ.start, spans[idx].end)):
+            role = "unknown"  # the trip is not going ahead
         bindings.setdefault(idx, []).append(_Binding(
             role, occ.rule, text[occ.start:occ.end],
             (occ.start, occ.end), occ.phrase, tier,

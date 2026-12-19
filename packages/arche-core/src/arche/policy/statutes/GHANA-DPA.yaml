@@ -37,7 +37,7 @@
 
 statute_id: GHANA-DPA
 jurisdiction: GH
-version: v0.2
+version: v0.3
 # Completeness/stability is `version`; who vouches for the mappings is
 # `review_status`. Never claim regulator-reviewed without a named reviewer.
 review_status: self-reviewed
@@ -90,6 +90,11 @@ policy_mappings:
     action: mask
     tier: moderate
     statute_reference: "Ghana DPA s.18 (lawful processing)"
+  PII-3-ORG_CONTACT:
+    action: retain
+    tier: low
+    statute_reference: "Ghana DPA s.96 (personal data is about an individual)"
+    rationale: "A shared mailbox or switchboard (accounts@, reception). It reaches an organisation, not an individual."
   PII-8-URL_OTHER:
     action: retain
     tier: low

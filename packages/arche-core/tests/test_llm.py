@@ -681,7 +681,7 @@ class TestPublicSurface:
         """The two lists must not drift apart."""
         import arche.llm as llm
 
-        assert set(llm._LAZY) | {"LLMConfig"} == set(llm.__all__)
+        assert set(llm._LAZY) | {"LLMConfig", "as_config"} == set(llm.__all__)
 
     def test_unknown_attribute_still_raises(self):
         import arche.llm as llm
@@ -720,6 +720,28 @@ class TestOllamaRequest:
         p = _ollama_payload(cfg, [{"role": "user", "content": "hi"}])
         assert p["options"] == {"temperature": 0.0, "num_predict": 512, "seed": 7, "num_ctx": 8192}
         assert p["keep_alive"] == "10m" and p["format"] == "json" and p["stream"] is False
+
+    @pytest.mark.parametrize("kind", ["propose places", "read places", "propose times"])
+    def test_a_prompt_for_a_list_asks_ollama_for_an_array(self, kind, monkeypatch):
+        # "json" makes Ollama stop after one object: every place but the first was lost.
+        import io
+
+        from arche.addr import extract_places
+        from arche.time import extract_times
+
+        sent = []
+
+        def urlopen(req, timeout):
+            sent.append(json.loads(req.data))
+            return io.BytesIO(json.dumps({"message": {"content": "[]"}}).encode())
+
+        monkeypatch.setattr("urllib.request.urlopen", urlopen)
+        cfg = LLMConfig(provider="ollama")
+        if kind == "propose times":
+            extract_times("Call at 9 tomorrow.", anchor="2026-01-05T08:00", propose=cfg)
+        else:
+            extract_places("Collect at Temanu depot.", **{kind.split()[0]: cfg})
+        assert sent[0]["format"]["type"] == "array"
 
     def test_no_seed_sends_none(self):
         from arche.llm.providers import _ollama_payload

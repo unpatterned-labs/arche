@@ -109,7 +109,7 @@ print(arche.extract_places(text)[0].to_dict(reveal=False))
 ```
 
 ```text
-arche.place_roles@v1:sha256:52ff7520cad60a44
+arche.place_roles@v2:sha256:8330b0911af13a7e
 157 ['&', 'across from', 'across the street from', 'address is', 'adjacent to', 'after']
 {'role': 'origin', 'start': 24, 'end': 53, 'cue': 'from', 'cue_start': 19, 'cue_end': 23, 'cue_rule': 'from_origin', 'confidence': 0.95, 'evidence': ['span:parsed', 'cue:adjacent'], 'jurisdiction': 'NG', 'jurisdiction_confidence': 0.85, 'has_address': True, 'components_present': ['city', 'country', 'neighborhood', 'street', 'street_number']}
 ```

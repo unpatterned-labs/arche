@@ -675,7 +675,10 @@ class Reference:
         name_spans: list[tuple[int, int, str]] = []
         by_key: dict[tuple[str, str], Attribute] = {}
         for det in detections:
-            attr_name = attribute_for_category(det.category)
+            # an organisation's mailbox or switchboard is still its email or phone
+            category = (det.metadata or {}).get("was", det.category) \
+                if det.category == "PII-3-ORG_CONTACT" else det.category
+            attr_name = attribute_for_category(category)
             if attr_name is None:
                 continue  # never rides in a resolution reference
             if det.category == "PII-1-NAME":

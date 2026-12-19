@@ -63,6 +63,7 @@ def apply_graph(graph: Any, list_a: list[dict], list_b: list[dict], *, names_fie
             row["decided_by"] = x.decided_by
         merged[x.relation].append(row)
         added += 1
-    summary = {"pin": graph.pin(), "records": dict(sorted(how.items())), "assertions_used": added}
+    summary = {"pin": graph.pin(), "records": dict(sorted(how.items())), "assertions_used": added,
+               "id_field": id_field, "name_field": name_field}
     settled = merged if merged["same"] or merged["not_same"] else None
     return a_rows, b_rows, field, settled, summary

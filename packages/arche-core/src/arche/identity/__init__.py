@@ -15,6 +15,10 @@ reads three things from it:
 * which entity a **reference** (a record id) is about;
 * **assertions** between references: ``same`` or ``not_same``.
 
+After matching it checks two things the names say: a match on a name **another
+entity used to have** goes to review, and :func:`name_checks` lists records
+whose **reference and name point at different entities**.
+
 ``reconcile(..., graph=g)`` uses them: each record gains the names of its
 entity, so a former name or an acronym can match (the ``names_field`` route),
 and assertions settle pairs (the ``known=`` route). Writing back (identity
@@ -43,11 +47,14 @@ from arche.identity._adapters import (
 from arche.identity._base import (
     Assertion,
     IdentityGraph,
+    Link,
     MemoryGraph,
     Name,
     Reference,
     normalise_name,
 )
+from arche.identity._checks import former_holders, name_checks, name_key
+from arche.identity._facts import facts_about, load_graph
 from arche.identity._hashed import HashedNames, bundled_artists, name_forms
 
 __all__ = [
@@ -55,15 +62,21 @@ __all__ = [
     "Assertion",
     "HashedNames",
     "IdentityGraph",
+    "Link",
     "MemoryGraph",
     "Name",
     "Reference",
     "bundled_artists",
+    "facts_about",
+    "former_holders",
     "from_cypher",
     "from_duckdb",
     "from_oxigraph",
     "from_rdf_file",
     "from_triples",
+    "load_graph",
+    "name_checks",
     "name_forms",
+    "name_key",
     "normalise_name",
 ]

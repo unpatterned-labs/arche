@@ -165,3 +165,38 @@ def _lexicon_detect(
             metadata=meta,
         ))
     return detections
+
+
+def csv_column(text: str, heading: re.Pattern[str]) -> list[tuple[str, int, int]]:
+    """``(heading, start, end)`` of each value under a matching heading in pasted CSV.
+
+    A block is CSV when a line of three or more comma- or tab-separated short
+    words is followed by lines with as many separators. The heading is the
+    evidence a lone value lacks: ``1994-08-30`` under ``dob`` is a birth date.
+    """
+    out: list[tuple[str, int, int]] = []
+    lines, at = [], 0
+    for raw in text.split("\n"):
+        lines.append((raw, at))
+        at += len(raw) + 1
+    i = 0
+    while i < len(lines) - 1:
+        head = lines[i][0]
+        sep = "\t" if head.count("\t") >= 2 else ","
+        names = head.split(sep)
+        if len(names) < 3 or not all(0 < len(n.strip()) <= 30 for n in names) \
+                or re.search(r"\d{3}", head):
+            i += 1
+            continue
+        wanted = [k for k, n in enumerate(names) if heading.search(n.strip())]
+        j = i + 1
+        while j < len(lines) and lines[j][0].count(sep) == len(names) - 1:
+            cells, pos = lines[j][0].split(sep), lines[j][1]
+            for k, cell in enumerate(cells):
+                if k in wanted and cell.strip():
+                    lead = len(cell) - len(cell.lstrip())
+                    out.append((names[k].strip(), pos + lead, pos + lead + len(cell.strip())))
+                pos += len(cell) + 1
+            j += 1
+        i = max(j, i + 1)
+    return out

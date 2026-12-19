@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from arche.identity._base import Assertion, MemoryGraph, Name, Reference
+from arche.identity._base import Assertion, Link, MemoryGraph, Name, Reference
 
 # ── DuckDB ─────────────────────────────────────────────────────────────────
 
@@ -190,6 +190,8 @@ _QUERIES = {
 
 
 def _cypher_rows(connection: Any, query: str) -> list[tuple]:
+    if not hasattr(connection, "execute") and hasattr(connection, "run"):  # a Neo4j session
+        return [tuple(record.values()) for record in connection.run(query)]
     result = connection.execute(query)
     if hasattr(result, "get_all"):
         return [tuple(r) for r in result.get_all()]
@@ -200,13 +202,15 @@ def _cypher_rows(connection: Any, query: str) -> list[tuple]:
 
 
 def from_cypher(connection: Any, *, queries: Mapping[str, str] | None = None) -> MemoryGraph:
-    """An identity graph from a Cypher database such as Ladybug (formerly Kùzu).
+    """An identity graph from a Cypher database: Ladybug (formerly Kùzu) or Neo4j.
 
-    ``connection`` is the caller's open connection: anything with
-    ``execute(query)`` returning a result with ``get_all()`` or
-    ``has_next()``/``get_next()``. The default queries read :data:`CYPHER_SCHEMA`;
+    ``connection`` is the caller's open connection: a Ladybug connection (anything with
+    ``execute(query)`` returning a result with ``get_all()`` or ``has_next()``/``get_next()``)
+    or a Neo4j session (``run(query)``). The default queries read :data:`CYPHER_SCHEMA`;
     pass ``queries`` (keys ``names``, ``references``, ``assertions``) for another
-    shape, each returning the columns in the order the defaults do.
+    shape, each returning the columns in the order the defaults do. A ``links`` query, if
+    given, returns ``a, b, kind, source, valid_from, valid_until``: ownership as
+    ``owns``, an address as ``located_at``.
     """
     q = {**_QUERIES, **(queries or {})}
 
@@ -219,4 +223,7 @@ def from_cypher(connection: Any, *, queries: Mapping[str, str] | None = None) ->
             for r, e, src in _cypher_rows(connection, q["references"])]
     asserts = [Assertion(s(a), s(b), s(rel), s(src), s(by))
                for a, b, rel, src, by in _cypher_rows(connection, q["assertions"])]
-    return MemoryGraph(names=names, references=refs, assertions=asserts)
+    links = ([Link(s(a), s(b), s(k), s(src), s(vf), s(vu))
+              for a, b, k, src, vf, vu in _cypher_rows(connection, q["links"])]
+             if q.get("links") else [])
+    return MemoryGraph(names=names, references=refs, assertions=asserts, links=links)

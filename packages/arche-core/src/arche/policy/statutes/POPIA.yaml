@@ -16,7 +16,7 @@
 
 statute_id: POPIA
 jurisdiction: ZA
-version: v0.1-scaffold
+version: v0.2-scaffold
 # Completeness/stability is `version`; who vouches for the mappings is
 # `review_status`. Never claim regulator-reviewed without a named reviewer.
 review_status: self-reviewed
@@ -58,6 +58,11 @@ policy_mappings:
     action: mask
     tier: moderate
     statute_reference: "POPIA s.11 (lawful processing)"
+  PII-3-ORG_CONTACT:
+    action: retain
+    tier: low
+    statute_reference: "POPIA s.1 (personal information includes a juristic person's)"
+    rationale: "A shared mailbox or switchboard (accounts@, reception). POPIA protects juristic persons too. A contact line an organisation publishes is kept so the text stays usable; mask it where the organisation is itself the subject."
   PII-8-URL_OTHER:
     action: retain
     tier: low

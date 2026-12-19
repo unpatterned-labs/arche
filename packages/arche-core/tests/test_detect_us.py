@@ -222,13 +222,13 @@ def test_us_jurisdiction_runs_the_us_pack():
 
 def test_the_us_pack_emits_only_what_coverage_declares():
     probe = ("SSN 123-45-6789, ITIN 912-70-1234, EIN 12-3456789, NPI 1234567893, "
-             "Springfield, IL 62701")
+             "passport no. 548120937, Springfield, IL 62701")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         emitted = {d.category for d in
                    Pipeline(jurisdiction="US", detectors=["us"]).process(probe).detections}
     assert emitted == detectable_categories(["us"]) == {
-        "PII-2-SSN", "PII-2-ITIN", "PII-2-EIN", "PII-2-NPI", "PII-4-ZIP"}
+        "PII-2-SSN", "PII-2-ITIN", "PII-2-EIN", "PII-2-NPI", "PII-2-PASSPORT", "PII-4-ZIP"}
 
 
 def test_ssn_is_a_foundational_identifier():

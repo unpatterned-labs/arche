@@ -7,10 +7,6 @@
   "parameters: records, decisions, detections, record_provenance, metadata, provenance, errors, jurisdiction, entity, jurisdictions, jurisdiction_conflicts, timing, review_fields",
   "Examples"
  ],
- "arche.Pipeline": [
-  "parameters: jurisdiction, statute, detectors, address_parsing, audit, tokenize_salt, overlays, transparency_notice, on_uncovered, backend",
-  "Examples"
- ],
  "arche.Receipt": [
   "parameters: identity, action, basis, score, factors, field_weights, explanation, gate, vetoes, reference_id_a, reference_id_b, decision_id, entity_id, reference_a, reference_b, jurisdiction, pins",
   "Examples"
@@ -172,23 +168,8 @@
   "parameters: records, comparators, entity, tf, decl, schema, store, kwargs",
   "Examples"
  ],
- "arche.deidentify": [
-  "parameters: text, jurisdiction, backend, method, statute, salt, store",
-  "Returns",
-  "Examples"
- ],
  "arche.describe": [
   "parameters: entity",
-  "Returns",
-  "Examples"
- ],
- "arche.detect_pii": [
-  "parameters: text, jurisdiction, backend, statute",
-  "Returns",
-  "Examples"
- ],
- "arche.extract_places": [
-  "parameters: text, rules, propose",
   "Returns",
   "Examples"
  ],

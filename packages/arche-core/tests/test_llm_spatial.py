@@ -165,7 +165,7 @@ class TestProviderCallSignature:
 
         seen: dict = {}
 
-        def fake_complete(config, messages):
+        def fake_complete(config, messages, *, array=False):
             seen["config"] = config
             seen["messages"] = messages
             return "[]"
@@ -181,7 +181,7 @@ class TestProviderCallSignature:
     def test_config_path_pins_the_model_name(self, monkeypatch):
         from arche.llm import LLMConfig, providers
 
-        monkeypatch.setattr(providers, "complete", lambda config, messages: "[]")
+        monkeypatch.setattr(providers, "complete", lambda config, messages, *, array=False: "[]")
         cfg = LLMConfig(model="test-model", api_key="k")
         ex = extract_places_llm("deliver to 7B Allen Avenue, Ikeja", config=cfg)
         # The pin names what produced the extraction; a decision made under a

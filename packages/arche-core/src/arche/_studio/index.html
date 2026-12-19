@@ -2064,6 +2064,7 @@ function lbShow(p){
   LB.p=Math.max(0,Math.min(p,LB.order.length-1));LB.i=LB.order[LB.p];
   const it=P.items[LB.i],cur=P.current[it.id];
   LB.spans=cur?cur.spans.map(s=>({...s})):[];LB.skip=cur?cur.skip:false;LB.sel=null;LB.undo=[];
+  LB.shown=Date.now();
   LB.tk=lbTokens(it.text);LB.cuts=lbDefaultCuts(it.text,LB.tk);
   LB.free=!lbFit()||!LB.tk.length;
   const ch=lbChunks();const open=ch.findIndex(c=>!lbSpanOf(c));
@@ -2188,8 +2189,10 @@ async function lbSave(){
   if(!by){$("#lb-msg").textContent="Put your name in first: an unattributed label cannot be audited.";$("#lb-by").focus();return false;}
   try{localStorage.setItem("arche.labeller",by);}catch(e){}
   const it=LB.pack.items[LB.i];
+  const seconds=(Date.now()-(LB.shown||0))/1000,least=LB.pack.min_seconds||0;
+  if(seconds<least){$("#lb-msg").textContent=`Take at least ${least} s on each item: ${Math.ceil(least-seconds)} s to go.`;return false;}
   const r=await(await fetch("/api/label",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({pack:LB.pack.id,item:it.id,spans:LB.spans,skip:LB.skip,by})})).json();
+    body:JSON.stringify({pack:LB.pack.id,item:it.id,spans:LB.spans,skip:LB.skip,by,seconds})})).json();
   if(r.error){$("#lb-msg").textContent=r.error;return false;}
   LB.pack.current[it.id]={spans:LB.spans.map(s=>({...s})),skip:LB.skip,by,at:""};
   LB.recent=[LB.i,...LB.recent.filter(x=>x!==LB.i)].slice(0,6);

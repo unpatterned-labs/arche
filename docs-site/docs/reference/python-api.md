@@ -14,7 +14,7 @@ print(sorted(arche.describe()["verbs"]))
 ```
 
 ```text
-0.14.0
+0.15.0
 ['compare', 'dedupe', 'find', 'reconcile']
 ```
 
@@ -36,7 +36,8 @@ Every verb that makes a decision takes `store=`, a `Ledger` from `attach`. The r
 <!-- docs-test: fragment -->
 ```python
 def detect_pii(text: str, jurisdiction: str | None = None, *,
-               backend: str = "auto", statute: str | None = None) -> list[Detection]
+               backend: str = "auto", statute: str | None = None,
+               judge: Any | None = None) -> list[Detection]
 ```
 
 The personal data in `text` as spans: category, offsets, confidence, detector and the statute section each falls under. Never the value. `backend` is `auto` (rules, plus the model when the `detect` extra is installed), `basic` (rules only) or `gliner2-pii`. `jurisdiction=None` infers the country from the text and raises `JurisdictionRequiredError` when the evidence is thin.
@@ -45,10 +46,10 @@ The personal data in `text` as spans: category, offsets, confidence, detector an
 ```python
 def deidentify(text: str, jurisdiction: str | None = None, *,
                backend: str = "auto", method: str = "statute", statute: str | None = None,
-               salt: str = "", store: Any | None = None) -> Deidentified
+               salt: str = "", store: Any | None = None, judge: Any | None = None) -> Deidentified
 ```
 
-A copy of `text` with its personal data removed, as a decision with an id. `method` is `statute` (the pack decides per category), `mask`, `token` or `drop`; `salt` keys the tokens so two deployments never mint the same one.
+A copy of `text` with its personal data removed, as a decision with an id. `method` is `statute` (the pack decides per category), `mask`, `token` or `drop`; `salt` keys the tokens so two deployments never mint the same one. `judge` is an `LLMConfig` or a callable that says [whose each detail is](../guides/find-and-mask.md#ask-a-language-model-whose-a-detail-is); off by default, and any provider but a local Ollama is sent the text before it is masked.
 
 <!-- docs-test: fragment -->
 ```python
@@ -65,6 +66,7 @@ class Deidentified:
     method: str
     pins: dict[str, Any]
     coverage: dict[str, Any]
+    judged: tuple[dict[str, Any], ...]
 
     count: int                                  # property
     def by_category(self) -> dict[str, int]
@@ -224,10 +226,10 @@ Everything `resolve_documents` found, keyed by file name. Values are masked in e
 
 <!-- docs-test: fragment -->
 ```python
-def extract_places(text: str, *, rules: RolePack | None = None, propose=None) -> PlaceMentions
+def extract_places(text: str, *, rules: RolePack | None = None, propose=None, read=None) -> PlaceMentions
 ```
 
-Place mentions in free text with their spatial role (`origin`, `destination`, `location`, `via`, `unknown`) and the cue that decided it. `propose` adds a language model (any callable taking the chat messages and returning the model's text, or an `LLMConfig`): the model proposes places with a role and a cue, every proposal is checked against the text and the cue pack, the rules' own committed roles always stand, and a proposal only adds a place the rules missed or gives a role to one they left `unknown`. The result is a list; `result.proposal` holds what the model proposed and what verification dropped or downgraded (`None` without a model). `arche.llm.extract_places_llm` is deprecated in its favour. `PlaceMention` carries `role`, `text`, `span`, `cue`, `cue_span`, `cue_rule`, `cue_phrase`, `confidence`, `evidence`, `address`, `jurisdiction` and `jurisdiction_confidence`; `to_dict(reveal=False)` gives the value-free form the MCP server returns.
+Place mentions in free text with their spatial role (`origin`, `destination`, `location`, `via`, `unknown`) and the cue that decided it. `propose` adds a language model (any callable taking the chat messages and returning the model's text, or an `LLMConfig`): the model proposes places with a role and a cue, every proposal is checked against the text and the cue pack, the rules' own committed roles always stand, and a proposal only adds a place the rules missed or gives a role to one they left `unknown`. The result is a list; `result.proposal` holds what the model proposed and what verification dropped or downgraded (`None` without a model). `arche.llm.extract_places_llm` is deprecated in its favour. `read` (experimental, not with `propose` or `rules`) takes the same kinds of value and lets the model decide: it reads the whole text and gives each place a role and whether the trip is going ahead. A place or deciding words that are not in the text word for word are refused, and a place on a trip not going ahead is `unknown`; whether the deciding words support the role is the model's judgment, not a check. The text goes to the model on every call. `PlaceMention` carries `role`, `text`, `span`, `cue`, `cue_span`, `cue_rule`, `cue_phrase`, `confidence`, `evidence`, `address`, `jurisdiction` and `jurisdiction_confidence`; `to_dict(reveal=False)` gives the value-free form the MCP server returns.
 
 <!-- docs-test: fragment -->
 ```python

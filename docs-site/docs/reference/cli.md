@@ -146,8 +146,8 @@ arche compare --text "Adesola Okonkwo, NIN 12345678901" "Adesola E. Okonkwo, NIN
 ```text
 usage: arche redact [-h] [--text] [--jurisdiction JURISDICTION]
                     [--backend BACKEND] [--method {statute,mask,token,drop}]
-                    [--salt SALT] [--out OUT] [--json JSON] [--store STORE]
-                    [--record]
+                    [--judge PROVIDER/MODEL] [--salt SALT] [--out OUT]
+                    [--json JSON] [--store STORE] [--record]
                     [source]
 
 positional arguments:
@@ -164,6 +164,11 @@ options:
   --method {statute,mask,token,drop}
                         statute (default: the pack decides per category),
                         mask, token or drop
+  --judge PROVIDER/MODEL
+                        ask a language model whose each detail is, e.g.
+                        ollama/qwen2.5:7b-instruct (default: none). Any
+                        provider but a local Ollama is sent the text before it
+                        is masked
   --salt SALT           key the tokens so two deployments never mint the same
                         one
   --out OUT             write the masked text here (default: stdout)

@@ -1213,8 +1213,12 @@ def reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     before matching: each record finds its entity, by its id or by a name only
     one entity has, and gains that entity's names (former names, acronyms,
     pseudonyms) as ``names_field``; the graph's assertions between records in
-    the two lists join ``known``. The graph's content hash is pinned, and
-    ``result["identity_graph"]`` says how many records it placed and how.
+    the two lists join ``known``. After matching, a ``match`` made on a name
+    that another entity in the graph used to have (a company renamed, and its
+    old name taken by another) becomes ``review``, with ``graph_check`` naming
+    those entities; a pair a person settled as ``same`` is left alone. The
+    graph's content hash is pinned, and ``result["identity_graph"]`` says how
+    many records it placed and how, and how many matches it sent to review.
 
     ``known={"same": [...], "not_same": [...]}`` (EXPERIMENTAL) applies pairs
     a person or an official source has settled, each ``{"a": id, "b": id}``
@@ -1225,6 +1229,20 @@ def reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     ``known`` with the reason. A pair in both lists raises ``ValueError``;
     pairs naming an id not in the lists are returned in
     ``result["known"]["unknown_ids"]``. A content hash of the pairs is pinned.
+
+    ``graph=`` also takes a dict of rows, a ``.json`` or ``.duckdb`` file, or an RDF file
+    (:func:`arche.identity.load_graph`).
+
+    ``ask=`` (EXPERIMENTAL) asks a language model to settle the records left in
+    review: ``"ollama/qwen2.5:7b-instruct"``, ``"anthropic/claude-haiku-5-5"``,
+    an :class:`arche.llm.LLMConfig`, or a callable from chat messages to text.
+    For each record with no match and a ``review`` edge, it picks one candidate,
+    ``none`` or ``not sure``; with ``graph=`` it also sees each candidate's
+    former names, how crowded its address is and its ownership links, which
+    halved a model's wrong matches in a fixed test. Edges it settled carry
+    ``asked``; ``result["asked"]`` counts the answers; the model is pinned.
+    **Unless it is an Ollama on this machine, the records are sent to the
+    provider.** A batch decided this way is stored but not replayed.
 
     With neither, nothing changes: the same edges and decision ids as before.
 
@@ -1241,11 +1259,44 @@ def reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
     ('match', 'former')
     """
     decl = _schema_to_decl({"schema": schema, "decl": decl})["decl"]
+    ask = kwargs.pop("ask", None)
+    if kwargs.get("graph") is not None:
+        from arche.identity import load_graph
+
+        kwargs["graph"] = load_graph(kwargs["graph"])
+    if ask is not None:
+        from arche.llm import as_config
+
+        ask = as_config(ask)
+        from arche.resolve._ask import describe as describe_ask
+
+        kwargs["extra_pins"] = {**(kwargs.get("extra_pins") or {}),
+                                "ask": describe_ask(ask, entity, kwargs.get("graph") is not None)}
     result = _reconcile(list_a, list_b, comparators, entity=entity, tf=tf,
                         decl=decl, **kwargs)
+    if ask is not None:
+        from arche.ids import edge_decision_id
+        from arche.resolve._ask import ask_review
+
+        id_field = kwargs.get("id_field", decl.id_field if decl is not None else "id")
+        if callable(ask):
+            call = ask
+        else:
+            from arche.llm.providers import complete
+
+            def call(messages, config=ask):
+                return complete(config, messages)
+
+        result["asked"] = ask_review(result["matches"], list_a, list_b, call, entity=entity,
+                                     graph=kwargs.get("graph"), id_field=id_field,
+                                     name_field=kwargs.get("retrieve_field", "name"))
+        for edge in result["matches"]:
+            if "asked" in edge:
+                edge["decision_id"] = edge_decision_id(edge, result["pins"])
     if store is not None:
+        # A model's answer cannot be replayed: ``ask`` is stored by name only, as unreplayable.
         store.record_batch(result, list_a, list_b, call=_batch_call(
-            comparators, entity=entity, tf=tf, decl=decl, **kwargs))
+            comparators, entity=entity, tf=tf, decl=decl, ask=ask, **kwargs))
     return result
 
 
@@ -1272,13 +1323,25 @@ def _reconcile(list_a, list_b, comparators: list[dict] | None = None, *,
             id_field=kwargs.get("id_field", decl.id_field if decl is not None else "id"),
             name_field=kwargs.get("retrieve_field", "name"))
         extra_pins["identity_graph"] = graph_summary["pin"]
+        extra_pins["graph_checks"] = "name_changed_hands@1"
     if names_field is not None or known:
         result = _reconcile_names_known(list_a, list_b, comparators, entity=entity, tf=tf,
                                         decl=decl, names_field=names_field, known=known,
                                         extra_pins=extra_pins,
                                         false_merge_cost=false_merge_cost, **kwargs)
         if graph_summary is not None:
-            result["identity_graph"] = graph_summary
+            from arche.identity._checks import check_matches
+            from arche.ids import edge_decision_id
+
+            sent = check_matches(graph, result["matches"], list_a, list_b,
+                                 id_field=graph_summary["id_field"],
+                                 name_field=graph_summary["name_field"])
+            for edge in result["matches"]:
+                if "graph_check" in edge:
+                    edge["decision_id"] = edge_decision_id(edge, result["pins"])
+            result["identity_graph"] = {
+                **{k: v for k, v in graph_summary.items() if k not in ("id_field", "name_field")},
+                "sent_to_review": sent}
         return result
     # Read early: the token-frequency work below is arche's own scoring input,
     # and a backend that does not consume it must not pin one. Splink applies

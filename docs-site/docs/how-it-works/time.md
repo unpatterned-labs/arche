@@ -24,7 +24,7 @@ Each expression comes back as a `TimeMention`: its words and `span`, a `type`, a
 
 A limit written between a day and its time belongs to that day: "next tomorrow b4 5pm" is one mention, the day after tomorrow at 17:00 with `BEFORE`, and so are "tomorrow until 6pm", "Friday latest 4pm" and "Friday no later than 4pm". A day written after the time stays apart ("open 9am until Friday").
 
-`arche.time` is **experimental**. Its first version was scored once on a sealed set of 200 texts: 86% of expressions found and 75% resolved exactly, against pass marks of 90%. The current rules were built on a separate development set and have not yet been scored on held-out text. See [How arche improves a match](improving-a-match.md).
+`arche.time` is **experimental**. Its first version was scored once on a sealed set of 200 texts: 86% of expressions found and 75% resolved exactly, against pass marks of 90%. The current rules were scored once on a second sealed set of 299 texts (December 2026) and did not pass either: 84% of expressions found and 78% of those resolved exactly, against pass marks of 90%. A check of that set's answers also fell short (10 of 15 blind answers matched at first, 12 needed), so read the numbers as approximate. Most Yoruba and Hausa is not read, and a clock time whose day was given in an earlier sentence is placed on the anchor's day. See [How arche improves a match](improving-a-match.md).
 
 ## No anchor, no date
 
@@ -142,7 +142,33 @@ The rules read only "tonight". The first proposal completes it: the hour is writ
 - A model's reading carries confidence 0.6, below every rule reading.
 - The anchor is never sent to the model. `found.proposal.pins()` records the model and the prompt digest, and says the proposal step is not reproducible: the verification step is.
 
-This hook has not been scored. It is the second arm of the next sealed time test, against the rules alone.
+On the second sealed set this hook, with `qwen2.5:7b-instruct` on a local Ollama, changed nothing that matters: it found 0.4 points more and resolved no more than the rules alone.
+
+### Let a model read the text
+
+`read=` goes further: the model reads the whole text and says what each expression means, and code works out the date. It is experimental. The model answers in steps from a closed list, so it never has to know what day Friday is:
+
+```python
+def reader(messages):
+    return json.dumps([
+        {"text": "Friday", "kind": "point",
+         "start": {"base": "written", "steps": [{"weekday": "friday", "which": "coming"}]}},
+        {"text": "7pm", "kind": "point", "start": {"base": 1, "clock": {"h": 19}}},
+        {"text": "two days later", "kind": "point",
+         "start": {"base": 1, "steps": [{"add": 2, "unit": "day"}]}},
+    ])
+
+text = "The launch is on Friday. Doors open at 7pm, and we pack up two days later."
+print([(m.text, m.value) for m in extract_times(text, anchor=anchor, read=reader)])
+print([(m.text, m.value) for m in extract_times(text, anchor=anchor)])
+```
+
+```text
+[('Friday', '2026-11-27'), ('7pm', '2026-11-27T19:00'), ('two days later', '2026-11-29')]
+[('on Friday', '2026-11-27'), ('7pm', '2026-11-25T19:00'), ('two days later', '2026-11-27')]
+```
+
+The rules alone put 7pm on the day the text was written. What is checked: the words must be in the text, a clock time the rules can read in those words is theirs, and a day with two readings (`12/07/2026`) stays ambiguous. What an expression means is the model's judgment. Unlike `propose=`, this sends the anchor to the model, and the country when you pass `jurisdiction`. `read=` has not been scored on held-out text yet.
 
 ### A local model with Ollama
 

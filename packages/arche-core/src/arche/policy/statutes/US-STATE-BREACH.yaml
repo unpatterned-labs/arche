@@ -47,7 +47,7 @@
 
 statute_id: US-STATE-BREACH
 jurisdiction: US
-version: v0.1
+version: v0.2
 # Completeness/stability is `version`; who vouches for the mappings is
 # `review_status`. Never claim regulator-reviewed without a named reviewer.
 review_status: self-reviewed
@@ -208,6 +208,16 @@ policy_mappings:
     tier: low
     statute_reference: "not a data element in the state breach laws"
 
+  PII-3-ORG_CONTACT:
+    action: retain
+    tier: low
+    statute_reference: "not a data element under the state breach laws"
+    rationale: "A shared mailbox or switchboard (accounts@, reception). It reaches an organisation, not a resident."
+  PII-2-RC:
+    action: retain
+    tier: low
+    statute_reference: "not a data element under the state breach laws"
+    rationale: "A company's registration, tax or VAT number identifies a company. A sole trader's is kept as personal (arche.detect.owner)."
   PII-8-URL_OTHER:
     action: retain
     tier: low

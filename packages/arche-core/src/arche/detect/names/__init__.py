@@ -42,6 +42,8 @@ stays within the cold-import budget.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
+from functools import lru_cache
 from threading import Lock
 
 from arche.detect._base import _compile_lexicon, _lexicon_detect
@@ -128,6 +130,13 @@ _PLACE_SUFFIX: frozenset[str] = frozenset({
     "institute", "academy", "library", "museum", "hotel", "estate", "gardens",
     "terrace", "boulevard", "highway", "barracks", "infirmary", "surgery",
     "pharmacy", "stadium", "ward", "campus", "village", "parish", "municipality",
+    "branch", "depot", "warehouse", "junction", "roundabout", "terminal", "terminus",
+    "constituency", "dispensary", "supermarket", "stores", "annex", "hall",
+    "transport", "logistics", "textiles", "motors", "drug", "drugs", "layout", "gate",
+    "girls", "boys",
+    "savings", "foods", "farms", "energy", "chemicals", "haulage", "couriers", "polyclinic", "bank",
+    "practice", "union", "council", "ministry",
+    "department", "society", "association", "cooperative", "sacco", "insurance", "microfinance",
 })
 
 #: Words that, written *before* capitalised words, make them a place: "St
@@ -171,6 +180,11 @@ _WEAK: frozenset[str] = frozenset({
     "houston", "dallas", "austin", "denver", "phoenix", "miami", "atlanta",
     "orlando", "memphis", "nashville", "detroit", "cleveland", "jackson",
     "madison", "lincoln", "washington", "columbus", "florence", "georgia",
+    "fall", "asante", "una", "guy", "dem", "ina", "zan", "karo", "oga", "jan", "feb", "mar", "apr",
+    "salaam", "malam", "zai", "mwanafunzi", "reg", "silver", "derby", "chester", "hull", "enid",
+    "berger", "minna", "republic", "prado", "mzigo", "lancaster",
+    "durham", "carlisle",
+    "jun", "jul", "aug", "sept", "oct", "nov", "dec", "polo", "momo",
     "virginia", "carolina", "dakota", "kansas", "texas", "nevada", "montana",
     "indiana", "kent", "essex", "york", "cardiff", "bristol", "leeds", "kingston",
     "victoria", "charlotte", "eugene", "troy", "salem", "paris",
@@ -252,6 +266,14 @@ def _known() -> frozenset[str]:
     return _KNOWN
 
 
+@lru_cache(maxsize=1)
+def _cities() -> frozenset[str]:
+    """One-word African cities. *Minna* alone is the city; *Minna Bello* is a person."""
+    from arche.addr._gazetteer.cities import AFRICAN_CITIES
+
+    return frozenset(_normalise(c.name) for c in AFRICAN_CITIES if " " not in c.name)
+
+
 def _normalise(token: str) -> str:
     from arche.detect._names.lexicon import _strip_diacritics
 
@@ -305,6 +327,120 @@ def _titled_tokens(text: str) -> list[tuple[int, int, str]]:
     return out
 
 
+#: One to three capitalised words, initials allowed, on one line.
+_WHO = (r"((?:[A-Z]\.[ \t]?){0,2}[A-Z](?:['’](?=[a-z]))?[^\W\d_]+(?:['’\-][^\W\d_]+)*"
+        r"(?:[ \t]+(?:[A-Z]\.?[ \t]+)?[A-Z][^\W\d_]+(?:['’\-][^\W\d_]+)*){0,2})")
+_KIN = (r"(?:wife|husband|son|daughter|brother|sister|cousin|friend|aunt(?:y|ie)?|uncle|mother"
+        r"|father|mum|mom|dad"
+        r"|niece|nephew|neighbou?r|boss|landlord|landlady|tenant|partner|colleague|roommate|deputy|manager|assistant|supervisor"
+        r"|replacement|carer|driver|secretary|lawyer|doctor|teacher|client|patient|ward|child|baby|fianc[eé]e?|pikin)")
+#: Places in a text where a person's name goes, whatever the name: a greeting, a
+#: sign-off, "my sister X", "my name is X", a form's "Tenant:" line. No lexicon
+#: holds every name; these positions find the ones it lacks.
+_POSITIONS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?:^|(?<=[.!?\n]))[ \t]*(?i:hi|hello|hey|dear|good\s+(?:morning|afternoon"
+               r"|evening|day)|sawubona|molo|dumela"
+               r"|habari(?:\s+(?:yako|za\s+\w+))?|hujambo|mambo|jambo|niaje|sasa|vipi|yebo|heita|aweh|salaam"
+               r"|salam|salamu|sannu|goeie\s*(?:m[oô]re|dag)|hallo)[ ,]+" + _WHO, re.M),
+    re.compile(r"(?i:\b(?:(?:kind|best|warm)\s+)?regards|\bthanks(?:\s+a\s+lot)?|\bthank\s+you|\bcheers|\bsincerely"
+               r"|\byours(?:\s+\w+)?|\bngiyabonga|\benkosi|\basante(?:\s+sana)?|\bdankie|\bgroete|\bmedaase|\bnagode)"
+               r"[ \t]*[,.!-]?[ \t]*\n?[ \t]*" + _WHO + r"[ \t]*\.?[ \t]*$", re.M),
+    re.compile(r"(?<=[.!?\d])[ \t]*\n?[ \t]*[-–—][ \t]*" + _WHO + r"[ \t]*\.?\s*\Z"),
+    re.compile(r"\b(?i:patient|client|complaint\s+from|on\s+behalf\s+of|contact|interviewed"
+               r"|seen\s+by)[ \t]+"
+               r"([A-Z][a-z]{2,}(?:[ \t]+[A-Z][a-z]+){1,2})\b"),
+    re.compile(r"\bu?((?:Mummy|Daddy|Mama|Baba|Papa|Iya)[ \t]+[A-Z][a-z]{2,})\b"),
+    re.compile(r"\b(?:Tannie|Oom|Aunty|Auntie|Aunt|Uncle|Gogo|Cucu|Shosho|Bra|Sis|Sisi"
+               r"|Bhuti)[ \t]+" + _WHO),
+    re.compile(r"\b(?i:driver|drywer|dereva|rider|courier|host|teacher|mwalimu|contact\s+person|carer|nurse)"
+               r"[ \t]+(?i:is|na|ni)[ \t]+" + _WHO),
+    re.compile(r"\b(?i:known\s+as|alias|a\.?k\.?a\.?|nicknamed|anajulikana\s+kama"
+               r"|street\s+name)[ \t]*:?[ \t]*['\"‘“]?" + _WHO),
+    re.compile(r"\b(?i:my|his|her|their|our)[ \t]+(?i:" + _KIN + r")[ \t]*,?[ \t]+" + _WHO),
+    re.compile(r"\b(?i:rafiki|beste|kaka|dada|mama|baba|mke|mume|mtoto|binamu|shangazi|mjomba"
+               r"|jirani)[ \t]+"
+               r"(?i:yangu|wangu|yake|wake|yetu|wetu|yao|wao)[ \t]+" + _WHO),
+    re.compile(r"\b(?i:my\s+name\s+is|name\s+is|goes\s+by|known\s+as|jina\s+(?:langu|lake)\s+ni|naitwa|anaitwa|anayeitwa"
+               r"|igama\s+lami\s+(?:ngu)?|my\s+naam\s+is|me\s+llamo|(?:my|his|her)\s+oriki\s+is"
+               r"|oriki\s+mi\s+ni)[ \t]*:?[ \t]+" + _WHO),
+    re.compile(r"(?:^|(?<=[.!?]))[ \t]*(?i:hi|hey|hello)?,?[ \t]*(?i:this\s+is|it'?s|its|i\s+am"
+               r"|i'?m)[ \t]+" + _WHO
+               + r"(?=[ \t]*(?:,|\.|$|\bfrom\b|\bhere\b))", re.M),
+    re.compile(r"(?:^|(?<=[;|]))[ \t]*(?i:(?:(?:full|first|last|given|maiden|preferred|legal"
+               r"|customer|patient|employee"
+               r"|account|contact)\s+)?name|surname|goes\s+by|alias|nickname|tenant|landlord|driver|rider|guardian|parent"
+               r"|claimant|complainant|witness|counsel|accused|suspect|victim|reporting\s+(?:party|officer)|next\s+of\s+kin|employee"
+               r"|applicant|beneficiary|host|carer|trainer|mentor|rep(?:resentative)?|contact(?:\s+person)?|counsel+or|teacher|supervisor|line\s+manager|referred\s+by|signed(?:\s+by)?)"
+               r"[ \t]*:[ \t]*" + _WHO, re.M),
+    re.compile(r"\b(?:Sgt|Cpl|Insp|Supt|Const|Constable|Capt|Lt|Col|Maj|PC|WPC|DC|DS|DI|ASP|DSP|CSP|Judge|Justice|Magistrate"
+               r"|Cllr|Nurse|Counsellor|Counselor|Imam|Sheikh|Malam|Mallam|Hajia|Hajiya|Otunba|Mwalimu|Bwana|Mzee|Ntate|Mma"
+               r"|Mr|Mrs|Ms|Miss|Dr|Prof|Rev|Hon|u?Nkk|u?Nksz|u?Mnu|u?Dkt|u?Gogo|u?Mkhulu|Bi"
+               r"|Bw)\.?[ \t]+" + _WHO),
+)
+#: Capitalised words that stand in those positions and name no one.
+_NOT_WHO: frozenset[str] = frozenset({
+    "team", "everyone", "everybody", "folks", "guys", "friend", "friends", "colleagues",
+    "colleague", "support",
+    "admin", "there", "ladies", "gentlemen", "members", "parents", "residents", "customers",
+    "valued", "good",
+    "morning", "afternoon", "evening", "bwana", "bibi", "mama", "baba", "boss", "oga", "madam",
+    "sir", "nurse",
+    "unknown", "none", "nil", "not", "pending", "same", "redacted", "self", "yes", "no", "the",
+    "this", "your",
+    "nigerian", "kenyan", "ghanaian", "british", "american", "catholic", "muslim", "christian",
+    "urgent", "re",
+})
+#: Column headings whose values are people. ``company_name`` and ``product name`` are not.
+_NAME_HEADING = re.compile(
+    r"(?i)^(?:first|last|surname|forename|(?:full|first|last|sur|given|family|customer|client|patient|employee|staff|student|learner|pupil|tenant|member|account"
+    r"|holder|owner|contact|driver|guardian|parent|applicant|borrower|rider)?[ _]?name|customer"
+    r"|client|patient|employee|student|learner"
+    r"|pupil|tenant|member|owner|holder|account[ _]holder|driver|guardian|parent|applicant"
+    r"|borrower|rider|contact[ _]person)$")
+#: Nguni prefixes written onto a name: *kaSibusiso*, *uNomsa*, *USibusiso*, *noThabo*.
+_NGUNI = re.compile(r"\b(?:ka|ku|kwa|no|ngo|ngingu|ngu|nga|u|U)-?(?=([A-Z][a-z]{2,}))")
+
+
+def _positioned_tokens(text: str) -> list[tuple[int, int, str]]:
+    """Name tokens found by where they stand, or under a Nguni prefix."""
+    from arche.detect._base import csv_column
+    from arche.detect.owner import _COMPANY
+
+    out: dict[int, tuple[int, int, str]] = {}
+    for pattern in _POSITIONS:
+        for m in pattern.finditer(text):
+            if _COMPANY.search(text[m.start(1):m.end(1) + 12].split("\n")[0]):
+                continue
+            for t in _TOKEN.finditer(m.group(1)):
+                token = t.group(0)
+                if _key(token) in ("mama", "baba") and t.start() == 0 and " " in m.group(1):
+                    out[m.start(1)] = (m.start(1), m.start(1) + t.end(), token)
+                    continue
+                if _key(token) in _NOT_WHO or _key(token) in _HARD:
+                    break  # "Dear Customer Care", "Hi Team": no one's name from here on
+                out[m.start(1) + t.start()] = (m.start(1) + t.start(), m.start(1) + t.end(), token)
+    for _, s, e in csv_column(text, _NAME_HEADING):
+        cell = text[s:e]
+        if not _COMPANY.search(cell) and not any(c.isdigit() for c in cell) and cell[:1].isupper():
+            for t in _TOKEN.finditer(cell):
+                if _key(t.group(0)) not in _HARD | _NOT_WHO or len(t.group(0)) == 1:
+                    out[s + t.start()] = (s + t.start(), s + t.end(), t.group(0))
+    known = _known()
+    # weekday names are given names in Nigeria: "Sunday Ekpo"
+    for m in re.finditer(r"\b(Sunday|Monday|Friday|Saturday"
+                         r"|Wednesday)(?=[ \t]+([A-Z][a-z]{2,}))", text):
+        if _key(m.group(2)) not in _HARD and _status(m.group(2), known) == "strong" \
+                and not re.search(
+                r"(?i)\b(?:on|by|every|next|last|this|until|till|from"
+                r"|before)[ \t]+$", text[:m.start()]):
+            out[m.start(1)] = (m.start(1), m.end(1), m.group(1))
+    for m in _NGUNI.finditer(text):
+        after = re.match(r"[ \t]+[A-Z][a-z]{2,}", text[m.end(1):])
+        if _status(m.group(1), known) == "strong" or (after and m.group(0) not in ("kwa", "ku")):
+            out[m.start(1)] = (m.start(1), m.end(1), m.group(1))
+    return sorted(out.values())
+
+
 def _key(token: str) -> str:
     """Lookup form: normalised, possessive dropped (*James's* -> *james*)."""
     norm = _normalise(token)
@@ -329,7 +465,7 @@ def _status(token: str, known: frozenset[str]) -> str | None:
     for part in parts:
         if part in _HARD or part not in known:
             continue
-        if part in _WEAK:
+        if part in _WEAK or part in _cities():
             best = best or "weak"
         else:
             return "strong"
@@ -527,6 +663,15 @@ def detect_names(text: str, *, confidence: float = 0.7) -> list[Detection]:
                 metadata={"span": [run_start, run_end]},
             ))
             taken.append((start, end))
+    for start, end, token in _positioned_tokens(text):
+        if not any(s < end and start < e for s, e in taken):
+            detections.append(Detection(
+                id=f"det:name:{start}:{end}", category="PII-1-NAME", text=token, start=start,
+                end=end,
+                confidence=confidence, detector="rule:names_position", identity_class="inferred",
+                metadata={"span": [start, end]},
+            ))
+            taken.append((start, end))
     blocked = _context_blocked(text)
     for d in _lexicon_detect(
         text,
@@ -540,12 +685,45 @@ def detect_names(text: str, *, confidence: float = 0.7) -> list[Detection]:
             continue
         if any(s <= d.start and d.end <= e for s, e in blocked):
             continue
-        if _key(d.text) in _HARD or _key(d.text) in _WEAK:
+        if _key(d.text) in _HARD | _WEAK | _cities():
             continue
         detections.append(d)
         taken.append((d.start, d.end))
     detections.sort(key=lambda d: d.start)
     return detections
+
+
+def repeat_names(text: str, detections: Sequence[Detection]) -> list[Detection]:
+    """A name found once is hidden everywhere it appears in the text.
+
+    Masking *Sibusiso Ngcobo* at the top and leaving *Sibusiso* in the next
+    sentence gives the person away. Only a capitalised word of four letters or
+    more that is not an everyday word is carried, and not into a company's or a
+    place's name.
+    """
+    names = [d for d in detections if d.category == "PII-1-NAME"]
+    common = _HARD | _WEAK | _NOT_WHO
+    tokens = {t.group(0) for d in names for t in _TOKEN.finditer(d.text)}
+    words = {t for t in tokens if len(t) >= 4 and t[0].isupper() and _key(t) not in common}
+    if not words:
+        return list(detections)
+    from arche.detect.owner import _COMPANY
+
+    blocked, out = _context_blocked(text), list(detections)
+    pattern = re.compile(r"(?:\b|(?<=\b[uU])|(?<=\b(?:ka|ku|no)))(" + "|".join(
+        sorted(map(re.escape, words), key=len, reverse=True)) + r")\b")
+    for m in pattern.finditer(text):
+        s, e = m.span(1)
+        if any(d.start < e and s < d.end for d in out):
+            continue
+        if any(a <= s and e <= b for a, b in blocked):
+            continue
+        if _COMPANY.search(text[e:e + 30].split("\n")[0].split(",")[0]):
+            continue
+        out.append(Detection(id=f"det:name:{s}:{e}", category="PII-1-NAME", text=m.group(1),
+                             start=s, end=e, confidence=0.7, detector="rule:names_repeat",
+                             identity_class="inferred", metadata={}))
+    return sorted(out, key=lambda d: (d.start, d.end))
 
 
 def _context_blocked(text: str) -> list[tuple[int, int]]:
@@ -567,4 +745,4 @@ def _context_blocked(text: str) -> list[tuple[int, int]]:
     return out
 
 
-__all__ = ["detect_names", "person_spans"]
+__all__ = ["detect_names", "person_spans", "repeat_names"]

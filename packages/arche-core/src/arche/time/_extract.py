@@ -94,6 +94,9 @@ for _i, _name in enumerate(calendar.month_name):
         _MONTHS[_name.lower()] = _i
         _MONTHS[_name[:3].lower()] = _i
 _MONTHS["sept"] = 9
+_MONTHS.update({w: i for i, w in enumerate(
+    ("januari", "februari", "machi", "aprili", "mei", "juni", "julai", "agosti", "septemba",
+     "oktoba", "novemba", "desemba"), 1)})  # Swahili
 _MON = r"(?P<mon>" + "|".join(sorted(_MONTHS, key=len, reverse=True)) + r")\.?"
 # Month names that are also names or verbs: they need a day, a year or a preposition.
 _MONTH_WORDS = {
@@ -108,6 +111,8 @@ _MONTH_WORDS = {
     "aug",
     "sept",
     "sep",
+    "machi",
+    "mei",
 }
 
 # Day words, by language. Plain Yoruba and Hausa forms need ``language``.
@@ -116,6 +121,8 @@ _DAY_WORDS = {
     "tonight": 0,
     "tonite": 0,
     "this night": 0,
+    "2day": 0,
+    "2nite": 0,
     "tomorrow": 1,
     "tomorow": 1,
     "tmrw": 1,
@@ -150,12 +157,16 @@ _DAY_WORDS = {
     "àná": -1,
     "ọ̀túnla": 2,
     "otunla": 2,
+    # Hausa words with no other common meaning; "yau" and "jibi" need a Hausa text.
+    "gobe": 1,
+    "jiya": -1,
+    "shekaranjiya": -2,
 }
 _DAY_WORDS_PLAIN = {
     "yo": {"oni": 0, "ola": 1, "ana": -1},
     "ha": {"yau": 0, "gobe": 1, "jiya": -1, "jibi": 2, "shekaranjiya": -2},
 }
-_DAY_NIGHT = {"tonight", "tonite", "this night"}
+_DAY_NIGHT = {"tonight", "tonite", "2nite", "this night"}
 
 _PARTS = {  # part of day -> (start hour, end hour); end may pass midnight
     "morning": (6, 12),
@@ -261,7 +272,8 @@ class TimeMention:
     confidence : float
         How sure the reader is, in [0, 1]. Calibration, not contract.
     language : str
-        ``"en"``, ``"pcm"`` (Nigerian English: "next tomorrow"), ``"sw"``, ``"yo"`` or ``"ha"``.
+        ``"en"``, ``"pcm"`` (Nigerian English: "next tomorrow"), ``"sw"``, ``"yo"`` or ``"ha"``;
+        ``"und"`` for a mention a model read (``read=``).
 
     Examples
     --------
@@ -364,13 +376,16 @@ def _day_value(lo: _dt.datetime) -> str:
 
 _FUTURE_RE = re.compile(
     r"\b(?:will|shall|won't|wont|going\s+to|gonna|due|expected|scheduled|planned|booked|"
-    r"estimated|upcoming|until|till|next|coming)\b|'ll\b"
+    r"estimated|upcoming|until|till|next|coming|expires|ends|starts|begins)\b|'ll\b"
 )
 _PAST_WORD_RE = re.compile(
     r"\b(?:was|were|did|had|went|came|sent|arrived|left|happened|ago|since|lent|gave|took|told|"
     r"got|made|said|bought|sold|ran|kept|found|spent|began|brought|caught|heard|lost|wrote|"
-    r"saw|met|paid|yesterday)\b"
+    r"saw|met|paid|yesterday|spoke|drove|fell|stood|broke|flew|won)\b"
 )
+_SINCE_BEFORE = re.compile(r"\b(?:since|tangu)\s+$")
+# Swahili past and perfect verbs: tulifika, alienda, wamefika.
+_SW_PAST_RE = re.compile(r"\b(?:ni|tu|wa|a)(?:li|me)[a-z]{2,}[aei]\b(?<!\balive)(?<!\balike)")
 _ED_RE = re.compile(r"\b(\w+ed)\b")
 _PASSIVE_BEFORE = re.compile(r"\b(?:be|been|being|is|are|am|get|gets)\s+$")
 _NOT_PAST_ED = frozenset({"need", "needed", "required", "closed", "red", "bed", "shed", "feed",
@@ -387,9 +402,15 @@ def _tense(text: str, start: int) -> str | None:
     estimated and the like; a word in -ed counts as past only when it is not
     passive ("will be dispatched", "is booked") and not a word of state.
     """
-    clause = re.split(r"[.;!?\n]", text[:start])[-1].casefold()
+    clause = re.split(r"[.;!?\n]", text[max(0, start - 300) : start])[-1].casefold()
+    if _SINCE_BEFORE.search(clause) or re.match(r"(?i)[^\W\d]+\s+(?:was|were)\b", text[start:]):
+        return "past"  # "since Tuesday", "fri was mad"
+    if re.search(r"\bfor\s+(?:the\s+)?$", clause):
+        return "future"  # "a strike called for Monday", "confirmed for the 15th"
     marks: list[tuple[int, str]] = [(m.end(), "future") for m in _FUTURE_RE.finditer(clause)]
-    marks += [(m.end(), "past") for m in _PAST_WORD_RE.finditer(clause)]
+    marks += [(m.end(), "past") for m in _PAST_WORD_RE.finditer(clause)
+              if not re.search(r"\bbe\s+$", clause[: m.start()])]  # "should be paid"
+    marks += [(m.end(), "past") for m in _SW_PAST_RE.finditer(clause)]
     for m in _ED_RE.finditer(clause):
         if (m[1] in _NOT_PAST_ED or _FUTURE_RE.fullmatch(m[1])
                 or _PASSIVE_BEFORE.search(clause[: m.start()])):
@@ -448,7 +469,8 @@ _EVENTS = (
 )
 _RE_OFFSET = re.compile(
     _B
-    + r"(?:(?P<in>in|within|after)\s+(?:the\s+next\s+)?)?(?P<n>"
+    + r"(?:(?P<in>in|within|after)\s+(?:the\s+next\s+)?"
+    + r"(?P<apx>(?:like|about|around|roughly|approximately)\s+)?)?(?P<n>"
     + _NUM
     + r")(?:\s*(?:-|–|to)\s*(?P<n2>\d{1,3}))?\s+"
     + _UNIT
@@ -456,13 +478,15 @@ _RE_OFFSET = re.compile(
     + r"|(?:after|from|following|of)\s+(?:the\s+|your\s+|our\s+|its\s+)?(?P<event>"
     + _EVENTS
     + r")\b"
-    + r"|ago|time|later|after|before|earlier"
+    + r"|ago|time|later|after|before|earlier|prior"
     r"|from\s+" + _WD + r"))?(?![\w])",
     re.IGNORECASE,
 )
+# A length of time, not a date: "lasted two hours before the vote", "for ten years before".
+_LENGTH_BEFORE = re.compile(r"(?i)\b(?:for|last(?:s|ed|ing)?|took|takes?|waited|spent)\s+$")
 _RE_SW_OFFSET = re.compile(
     _B + r"(?:(?P<pre>baada\s+ya)\s+)?(?P<unit>siku|wiki|miezi|mwezi|miaka|mwaka|saa)\s+(?P<n>\w+)"
-    r"(?:\s+(?P<post>zilizopita|iliyopita|zijazo|ijayo|ujao|zilizobaki))?(?![\w])",
+    r"(?:\s+(?P<post>zilizopita|iliyopita|zijazo|ijayo|ujao|zilizobaki|baadaye))?(?![\w])",
     re.IGNORECASE,
 )
 _SW_NUMS = {
@@ -486,13 +510,18 @@ _RE_CHAIN = re.compile(
 )
 _RE_PERIOD = re.compile(
     _B
-    + r"(?:(?P<edge>end|start|beginning|middle|mid|early|late"
+    + r"(?:(?P<edge>end|start|beginning|middle|mid|early|later|late"
     + r"|the\s+end|the\s+start|the\s+beginning)"
     r"(?:\s+of)?\s+(?:the\s+)?)?(?P<q>this|next|last|coming|current|the\s+coming|the\s+following)\s+"
     r"(?P<p>week|weekend|month|year|quarter)(?![\w])"
     r"|"
     + _B
-    + r"(?P<edge2>end|start|beginning|middle)\s+of\s+(?:the\s+)?(?P<p2>week|month|year|day)(?![\w])"
+    + r"(?P<edge2>end|start|beginning|middle)\s+of\s+(?:the\s+)?"
+    r"(?P<p2>week|month|year|quarter|day)(?![\w])"
+    r"|" + _B + r"(?:the\s+)?(?P<p3>week|weekend|month)\s+"
+    r"(?P<far>after\s+next|before\s+last)(?![\w])"
+    r"|" + _B + r"(?P<edge3>early|mid|late|end\s+of|start\s+of)[\s-]+"
+    r"(?P<y3>(?:19|20)\d{2})(?![\w/-])"
     r"|" + _B + r"(?P<we>(?:the|this)\s+weekend)(?![\w])"
     r"|" + _B + r"(?P<qn>Q[1-4])(?:\s+(?P<qy>\d{4}))?(?![\w])"
     r"|"
@@ -527,9 +556,10 @@ _RE_ABS = [  # full dates
         re.compile(
             r"(?i)(?<![\w.-])(?:(?P<pre>in|by|since|until|till|from|next|last|this|early|late|mid|end\s+of)\s+)?"
             + _MON
-            + r"(?:\s+(?P<y>\d{4}))?(?![\w])"
+            + r"(?:\s+(?P<y>\d{4})|\s*['’](?P<y2>\d{2}))?(?![\w])"
         ),
     ),
+    ("mmyyyy", re.compile(_B + r"(?P<m>0?[1-9]|1[0-2])/(?P<y>(?:19|20)\d{2})(?![\w/-]|[.:]\d)")),
     (
         "ord",
         re.compile(
@@ -538,11 +568,13 @@ _RE_ABS = [  # full dates
     ),
     ("short", re.compile(_B + r"(?P<a>\d{1,2})/(?P<b>\d{1,2})(?![\w/-]|[.:]\d)")),
 ]
+_WD_LAST = re.compile(
+    r"(?<!\w)" + _WD + r"\s*,?\s*(?:the\s+)?$")
 _RE_CLOCK = re.compile(
     _B + r"(?:(?P<h>\d{1,2})(?:[:.](?P<mi>\d{2}))?\s*(?P<ap>a\.?\s?m\.?|p\.?\s?m\.?|am|pm)(?![\w])"
     r"|(?P<h24>[01]?\d|2[0-3])(?::|h(?=[0-5]\d\b))(?P<m24>[0-5]\d)(?:\s*(?:hrs?|h)\b)?"
     r"|(?P<hhmm>[01]\d|2[0-3])(?P<mm>[0-5]\d)\s*(?:hrs|hours|h)(?![\w])"
-    r"|(?P<half>half\s+past|quarter\s+past|quarter\s+to|(?P<mins>\d{1,2}|ten|twenty|five|twenty[\s-]five)\s+(?:minutes\s+)?(?P<pt>past|to))\s+(?P<hw>\d{1,2}|"
+    r"|(?P<half>half(?:\s+past)?|quarter\s+past|quarter\s+to|(?P<mins>\d{1,2}|ten|twenty|five|twenty[\s-]five)\s+(?:minutes\s+)?(?P<pt>past|to))\s+(?P<hw>\d{1,2}|"
     + "|".join(
         w for w, n in _NUM_WORDS.items() if 1 <= n <= 12 and " " not in w and w not in ("a", "an")
     )
@@ -561,7 +593,7 @@ _RE_BARE = re.compile(  # "by 6", "around 7", "at 4:30" -- a time only after a t
     r"(?P<h>\d{1,2})(?:[:.](?P<mi>[0-5]\d))?(?P<ish>ish)?(?![\w:/-]|[.,]\d)"
 )
 _RE_PART = re.compile(
-    _B + r"(?:(?P<q>this|tomorrow|yesterday|in\s+the|early|late|on\s+\w+)\s+)?"
+    _B + r"(?:(?P<q>this|last|tomorrow|yesterday|in\s+the|early|late|on\s+\w+)\s+)?"
     r"(?P<p>morning|mrng|afternoon|evening|night|asubuhi|mchana|alasiri|jioni|usiku)(?![\w])",
     re.IGNORECASE,
 )
@@ -571,7 +603,7 @@ _RE_SW_CLOCK = re.compile(
     r"(?:\s+(?:za\s+|ya\s+)?(?P<p>asubuhi|mchana|alasiri|jioni|usiku|alfajiri))?(?![\w])"
 )
 _RE_DURATION = re.compile(
-    r"(?i)(?<![\w])(?P<cue>for|lasting|lasts|takes|took|over|about)\s+(?:(?:about|around|roughly|the\s+next)\s+)?"
+    r"(?i)(?<![\w])(?P<cue>for|lasting|lasted|lasts|takes|took|over|about)\s+(?:(?:about|around|roughly|the\s+next)\s+)?"
     r"(?P<n>" + _NUM + r")\s+" + _UNIT + r"(?![\w])"
     r"|(?<![\w])(?P<n2>\d{1,3}|"
     + "|".join(w for w in _NUM_WORDS if " " not in w and w not in ("a", "an", "few"))
@@ -588,10 +620,14 @@ _NUM_PLAIN = (
 # "10 days from now", "6 months ago", "two weeks on Thursday").
 _RE_DURATION_BARE = re.compile(
     r"(?i)(?<![\w-])(?P<n>" + _NUM_PLAIN + r")(?P<half>\s+and\s+a\s+half)?"
-    r"(?:\s*|-)(?P<unit>min(?:ute)?s?|hours?|hrs?|days?|weeks?|wks?|fortnights?|months?|mths?|years?|yrs?)"
+    r"(?:\s*|-|\s+(?:full|whole|academic|calendar)\s+)"
+    r"(?P<unit>min(?:ute)?s?|hours?|hrs?|days?|weeks?|wks?|fortnights?|months?|mths?|years?|yrs?)"
     r"(?:\s+(?:and\s+)?(?P<n3>\d{1,2})\s*(?:min(?:ute)?s?))?(?![\w])"
-    r"(?!\s+(?:ago|from|later|after|before|back|earlier|hence|prior|since|old|on|of|time|thereafter|afterwards)\b)"
+    r"(?!\s+(?:ago|from|later|after|before|back|earlier|hence|prior|since|old|on|time|thereafter|afterwards"
+    r"|of\s+(?:the|this|next|last|" + "|".join(sorted(_MONTHS, key=len, reverse=True)) + r"))\b)"
 )
+_RE_HALF_HOUR = re.compile(r"(?i)(?<![\w])(?:half\s+an\s+hour|half[\s-]hour)"
+                           r"(?![\w])(?!\s+(?:ago|from|later|after|before|earlier)\b)")
 _SW_NUM = {"moja": 1, "mbili": 2, "tatu": 3, "nne": 4, "tano": 5, "sita": 6, "saba": 7, "nane": 8,
            "tisa": 9, "kumi": 10}
 _RE_SW_DURATION = re.compile(
@@ -604,18 +640,31 @@ _RE_SET_PLURAL = re.compile(
     r"(?![\w])"
 )
 _RE_SET = re.compile(
-    r"(?i)(?<![\w])(?:(?P<every>every|each)\s+(?:other\s+)?(?:"
+    r"(?i)(?<![\w])(?:(?P<mday>(?:monthly|every\s+month)\s+on\s+the\s+(?P<md>\d{1,2})(?:st|nd|rd|th))|"
+    r"(?P<every>every|each)\s+(?:other\s+)?(?:"
     + _WD
     + r"|(?P<u>day|morning|evening|night|week|month|year|weekday|weekend))"
     r"|(?P<adv>daily|weekly|monthly|yearly|annually|fortnightly|nightly|hourly)"
+    r"|(?:every|each)\s+(?P<n>\d{1,2}|two|three|four|five|six|seven|ten)\s+"
+    r"(?P<nu>hours?|days?|weeks?|months?|years?)"
+    r"|every\s+(?P<qt>quarter)"
     r"|(?P<k>once|twice|three\s+times|\d+\s+times)\s+(?:a|per|every)\s+(?P<ku>day|week|month|year))(?![\w])"
 )
 
 # "9-16 Aug", "17th–28th February", "from 25 to 28 December"
 _RE_DAY_RANGE = re.compile(
-    r"(?i)(?<![\w.-])(?:from\s+)?(?P<d1>\d{1,2})(?:st|nd|rd|th)?\s*(?:-|–|—|to|till|until|through)\s*"
+    r"(?i)(?<![\w.-])(?:(?P<lead>from|between)\s+)?(?:the\s+)?(?P<d1>\d{1,2})(?:st|nd|rd|th)?\s*"
+    r"(?P<sep>-|–|—|to|till|until|through|and)\s*(?:the\s+)?"
     r"(?P<d>\d{1,2})(?:st|nd|rd|th)?(?:\s+of)?\s+" + _MON + r"(?:[\s,]+(?P<y>\d{4}))?(?![\w])"
 )
+# "from May to August", "June-August 2026"
+_RE_MONTH_RANGE = re.compile(
+    r"(?i)(?<![\w.-])(?:(?P<lead>from|between)\s+)?" + _MON.replace("?P<mon>", "?P<m1>")
+    + r"\s*(?P<sep>-|–|—|to|till|until|through|and)\s*" + _MON.replace("?P<mon>", "?P<m2>")
+    + r"(?:\s+(?P<y>\d{4}))?(?![\w])(?!\s+\d)"
+)
+_RE_WD_CHAIN = re.compile(
+    _B + r"the\s+" + _WD + r"\s+(?P<d>before|after)(?![\w])", re.IGNORECASE)
 _HOLIDAYS = {"christmas": (12, 25), "christmas day": (12, 25), "xmas": (12, 25),
              "boxing day": (12, 26), "new year's day": (1, 1), "new years day": (1, 1),
              "workers day": (5, 1), "workers' day": (5, 1), "worker's day": (5, 1),
@@ -638,12 +687,21 @@ _HOURS_BEFORE = re.compile(
 )
 
 
+_DAY_AFTER = re.compile(  # "9 to 5 on Friday", "6 to 10 this morning"
+    r"(?i)\s+(?:today|tomorrow|tonight|this\s+(?:morning|afternoon|evening)"
+    r"|(?:on\s+)?(?:" + "|".join(_WEEKDAYS) + r"))\b"
+)
+
+
 def _atoms_hhrange(m: re.Match, c: _Ctx) -> list[_Atom]:
     h1, h2 = int(m["h1"]), int(m["h2"])
     if not (0 <= h1 <= 23 and 0 <= h2 <= 23):
         return []
     if not (
-        m["ap1"] or m["ap2"] or _HOURS_BEFORE.search(c.text[max(0, m.start() - 30) : m.start()])
+        m["ap1"]
+        or m["ap2"]
+        or _HOURS_BEFORE.search(c.text[max(0, m.start() - 30) : m.start()])
+        or (h1 <= 12 and h2 <= 12 and _DAY_AFTER.match(c.text, m.end()))
     ):
         return []
     out = []
@@ -674,9 +732,11 @@ _CUE_BEFORE = re.compile(
     r"(?i)(?:\b(?P<c>by\s+(?:close\s+of\s+business|end\s+of\s+day|cob|eod)|due(?:\s+by)?|"
     r"takes\s+effect(?:\s+on)?|with\s+effect\s+from|effective|kabla\s+ya|b4|"
     r"by|before|after|until|till|til|up\s+to|no\s+later\s+than|not\s+later\s+than|latest(?:\s+by)?|"
-    r"from|since|around|about|approximately|approx\.?|circa|starting|beginning|not\s+before|on\s+or\s+before)"
+    r"(?:no|not)\s+(?:sooner|earlier)\s+than|from|since|tangu|around|about|approximately|approx\.?|circa|starting|beginning|not\s+before|on\s+or\s+before)"
     r"\s*(?:on\s+)?,?\s*)$"
 )
+_LATEST_AFTER = re.compile(
+    r"(?i)\s*,?\s*(?:at\s+(?:the\s+)?(?:very\s+)?)?latest\b(?!\s+(?:by\b|\d|news|version|update))")
 # A cue the mention's own text starts with: "by wednesday" is one mention.
 _CUE_LEAD = re.compile(
     r"(?i)^(?P<c>by|before|after|until|till|since|from|kabla\s+ya|b4)\s+"
@@ -695,9 +755,14 @@ _MOD = {
     "before": "BEFORE",
     "after": "AFTER",
     "not before": "ON_OR_AFTER",
+    "no sooner than": "ON_OR_AFTER",
+    "not sooner than": "ON_OR_AFTER",
+    "no earlier than": "ON_OR_AFTER",
+    "not earlier than": "ON_OR_AFTER",
     # From this point on (TIMEX3 AFTER); START is "the early part of", as in "early July".
     "from": "AFTER",
     "since": "AFTER",
+    "tangu": "AFTER",
     "starting": "AFTER",
     "beginning": "AFTER",
     "effective": "AFTER",
@@ -738,8 +803,11 @@ class _Ctx:
         return self.anchor.date() if self.anchor else None
 
 
-def _atom_dayword(m: re.Match, c: _Ctx) -> _Atom:
+def _atom_dayword(m: re.Match, c: _Ctx) -> _Atom | None:
     w = re.sub(r"\s+", " ", m["w"].casefold())
+    if w in ("gobe", "jiya") and m["w"][0].isupper() and re.search(
+            r"[\w,]\s$", c.text[max(0, m.start() - 2) : m.start()]):
+        return None  # a name in the middle of a sentence
     n = _DAY_WORDS.get(w, _DAY_WORDS_PLAIN.get(c.language, {}).get(w, 0))
     lang = (
         "sw"
@@ -776,6 +844,7 @@ def _atom_weekday(
 ) -> _Atom:
     a = _Atom(m.start(), m.end(), "day", cue=(q + " " if q else "") + m["wd"].casefold(), lang=lang)
     a.is_weekday = not q and not week  # type: ignore[attr-defined]
+    a.names_day = q in ("", "on") and not week  # type: ignore[attr-defined]
     if (
         m["wd"].casefold() in ("sun", "sat", "wed", "mon")
         and not q
@@ -871,14 +940,19 @@ def _atom_offset(m: re.Match, c: _Ctx) -> _Atom | None:
     lead = (m["in"] or "").casefold()
     if not d and not lead:
         return None  # a bare quantity ("3 days") is a duration, read elsewhere
-    sign = -1 if d.startswith(("ago", "before", "earlier")) else 1
+    if d in ("before", "after", "earlier", "later") and _LENGTH_BEFORE.search(
+            c.text[max(0, m.start() - 16) : m.start()]):
+        return None
+    if lead == "after" and not d and re.match(r"\s+of\b", c.text[m.end() :]):
+        return None  # "after two years of works"
+    sign = -1 if d.startswith(("ago", "before", "earlier", "prior")) else 1
     base_days = 0
     rel = "anchor"
     if d.startswith("from tomorrow"):
         base_days = 1
     elif d.startswith("from yesterday"):
         base_days = -1
-    elif d in ("later", "after", "before", "earlier") or d.startswith("from the"):
+    elif d in ("later", "after", "before", "earlier", "prior") or d.startswith("from the"):
         rel = "previous"
     if m["event"]:
         rel = "event:" + re.sub(r"\s+", " ", m["event"].casefold())
@@ -886,6 +960,8 @@ def _atom_offset(m: re.Match, c: _Ctx) -> _Atom | None:
     a = _Atom(m.start(), m.end(), "day", cue=(lead + " " if lead else "") + (d or ""), rel=rel)
     if lead == "within":
         a.mod = "ON_OR_BEFORE"
+    elif m["apx"]:
+        a.mod = "APPROX"
     days = {"day": 1, "week": 7, "fortnight": 14}.get(unit)
     a.offset = {unit + "s": sign * n} if unit != "fortnight" else {"days": sign * 14 * n}
     if m["n2"]:
@@ -983,8 +1059,19 @@ def _atom_sw_offset(m: re.Match, c: _Ctx) -> _Atom | None:
         lang="sw",
         offset={unit + "s": sign * n},
     )
-    if c.anchor:
+    if (m["post"] or "").casefold() == "baadaye":
+        a.rel = "previous"  # "siku mbili baadaye": two days later
+    elif c.anchor:
         _shift(a, c.anchor, unit, sign * n, {"day": 1, "week": 7}.get(unit))
+    return a
+
+
+def _atom_wd_chain(m: re.Match, c: _Ctx) -> _Atom:
+    """"The Thursday before", "the Monday after": the weekday next to another date in the text."""
+    wd = _WD_FORMS[m["wd"].casefold().rstrip(".")]
+    a = _Atom(m.start(), m.end(), "day", cue=m.group(0).casefold(), rel="previous",
+              value=f"XXXX-WXX-{wd + 1}", conf=0.8)
+    a.wd_step = (wd, -1 if m["d"].casefold() == "before" else 1)  # type: ignore[attr-defined]
     return a
 
 
@@ -1007,7 +1094,14 @@ def _atom_chain(m: re.Match, c: _Ctx) -> _Atom:
 def _atom_period(m: re.Match, c: _Ctx) -> _Atom | None:
     a = _Atom(m.start(), m.end(), "period", cue=m.group(0).casefold())
     t = c.today
-    edge = (m["edge"] or m["edge2"] or "").casefold().replace("the ", "")
+    edge = (m["edge"] or m["edge2"] or m["edge3"] or "").casefold().replace("the ", "")
+    edge = edge.removesuffix(" of")
+    if m["y3"]:
+        y = int(m["y3"])
+        a.lo, a.hi = _dt.datetime(y, 1, 1), _dt.datetime(y + 1, 1, 1)
+        a.value, a.grain = str(y), "year"
+        a.mod = {"early": "START", "start": "START", "mid": "MID"}.get(edge, "END")
+        return a
     if m["qn"]:
         qn = int(m["qn"][1])
         y = int(m["qy"]) if m["qy"] else (t.year if t else None)
@@ -1033,6 +1127,8 @@ def _atom_period(m: re.Match, c: _Ctx) -> _Atom | None:
         p, q = "weekend", "this"
     elif m["p2"]:
         p, q = m["p2"].casefold(), "this"
+    elif m["p3"]:
+        p, q = m["p3"].casefold(), "after next" if "next" in m["far"].casefold() else "before last"
     else:
         p = m["p"].casefold()
         q = {
@@ -1051,7 +1147,7 @@ def _atom_period(m: re.Match, c: _Ctx) -> _Atom | None:
             "day": "XXXX-XX-XX",
         }[p]
         return a
-    step = {"this": 0, "next": 1, "last": -1}[q]
+    step = {"this": 0, "next": 1, "last": -1, "after next": 2, "before last": -2}[q]
     if p in ("week", "weekend"):
         monday = t - _D(days=t.weekday()) + _D(days=7 * step)
         lo, hi = _midnight(monday), _midnight(monday + _D(days=7))
@@ -1080,6 +1176,8 @@ def _atom_period(m: re.Match, c: _Ctx) -> _Atom | None:
     else:  # end of the day
         lo, hi = _midnight(t), _midnight(t) + DAY
         a.value = _day_value(lo)
+    if edge == "later" and q == "this":
+        lo = max(lo, _midnight(t))  # "later this month": from today on
     a.lo, a.hi = lo, hi
     week = _D(days=7)
     if p == "weekend" and q == "next" and t.weekday() < 5:
@@ -1108,6 +1206,10 @@ def _atom_abs(kind: str, m: re.Match, c: _Ctx) -> _Atom | None:
     if kind in ("iso",):
         y, mo, d = int(g["y"]), int(g["m"]), int(g["d"])
         return _fix(a, y, mo, d)
+    if kind == "mmyyyy":  # "expires 09/2026"
+        a.lo, a.hi = _month_span(int(g["y"]), int(g["m"]))
+        a.grain, a.kind, a.value = "month", "period", f"{int(g['y'])}-{int(g['m']):02d}"
+        return a
     if kind == "num":
         x, b, yr = int(g["a"]), int(g["b"]), g["y"]
         y = int(yr) if len(yr) == 4 else 2000 + int(yr) if int(yr) < 70 else 1900 + int(yr)
@@ -1137,7 +1239,8 @@ def _atom_abs(kind: str, m: re.Match, c: _Ctx) -> _Atom | None:
     ):  # 3/12, no year: day/month by jurisdiction, always two readings when both are real
         x, b = int(g["a"]), int(g["b"])
         before = c.text[max(0, m.start() - 12) : m.start()].casefold()
-        if not re.search(r"\b(?:on|by|from|until|till|due|date|dated|before|after)\s*$", before):
+        if not re.search(r"\b(?:on|by|from|until|till|due|date|dated|before|after"
+                         r"|ends?|expires?|starts?|begins?)\s*$", before):
             return None
         y = t.year if t else 2000
         order = [(x, b), (b, x)] if c.mdy else [(b, x), (x, b)]
@@ -1167,6 +1270,8 @@ def _atom_abs(kind: str, m: re.Match, c: _Ctx) -> _Atom | None:
         return _fix(a, *_future(c, m.start(), mo, d))
     if kind == "my":
         mo = _MONTHS[mon]
+        if g.get("y2"):
+            g["y"] = "20" + g["y2"]
         pre = (g.get("pre") or "").casefold()
         if mon in _MONTH_WORDS and not g.get("y") and not pre:
             return None
@@ -1202,6 +1307,19 @@ def _atom_abs(kind: str, m: re.Match, c: _Ctx) -> _Atom | None:
         if not 1 <= d <= 31:
             return None
         before = c.text[max(0, m.start() - 14) : m.start()].casefold()
+        named = _WD_LAST.search(before)
+        if named and t:
+            # "Saturday 22nd": the nearest month where the 22nd is a Saturday
+            wd = _WD_FORMS[named["wd"]]
+            tense = _tense(c.text, m.start())
+            near = [mm.replace(day=d) for mm in (_add_months(t.replace(day=1), k)
+                                                 for k in range(-12, 13))
+                    if d <= calendar.monthrange(mm.year, mm.month)[1]]
+            near = [x for x in near if x.weekday() == wd and (
+                tense is None or (x <= t if tense == "past" else x >= t))]
+            if near:
+                best = min(near, key=lambda x: abs(x - t))
+                return _fix(a, best.year, best.month, best.day)
         if not re.search(
             r"\b(?:on|by|from|until|till|to|before|after|the|due|of)\s*$", before
         ) and not m.group(0).casefold().startswith("the"):
@@ -1292,6 +1410,13 @@ def _atom_clock(m: re.Match, c: _Ctx) -> _Atom | None:
         if not 1 <= h <= 12:
             return None
         ph = m["half"].casefold()
+        before = c.text[max(0, m.start() - 16) : m.start()]
+        if ph == "half" and not re.search(
+                r"(?i)\b(?:at|by|around|about|from|till|until)\s+$", before):
+            return None  # "half 3" is 3:30 only after a time cue
+        if ph[0].isdigit() and ph.endswith("to") and "minute" not in ph and not re.search(
+                r"(?i)\b(?:at|by|around|about|until|till|before|after)\s+$", before):
+            return None  # "6 to 10 this morning", "9 to 5": two hours, not minutes to the hour
         if ph.startswith("half"):
             a.hour, a.minute = h, 30
         elif ph.startswith("quarter past"):
@@ -1324,7 +1449,8 @@ def _atom_clock(m: re.Match, c: _Ctx) -> _Atom | None:
 
 def _atom_bare(m: re.Match, c: _Ctx) -> _Atom | None:
     h, mi = int(m["h"]), int(m["mi"] or 0)
-    if h > 23 or re.search(r"\d\s*$", c.text[: m.start()]):
+    listed = m["cue"].casefold() in ("and", "to")  # "between 8 and 12": the digit before is an hour
+    if h > 23 or not listed and re.search(r"\d\s*$", c.text[max(0, m.start() - 8) : m.start()]):
         return None
     after = c.text[m.end() : m.end() + 14]
     if _NOT_TIME_AFTER.match(after) and not re.match(
@@ -1332,7 +1458,7 @@ def _atom_bare(m: re.Match, c: _Ctx) -> _Atom | None:
     ):
         return None
     if m["cue"].casefold() in ("and", "to") and not re.search(
-        r"(?i)\b(?:between|from)\b[^.;]{0,25}$", c.text[: m.start()]
+        r"(?i)\b(?:between|from)\b[^.;]{0,25}$", c.text[max(0, m.start() - 40) : m.start()]
     ):
         return None
     a = _Atom(m.start("h"), m.end(), "clock", grain="minute", cue=m["cue"].casefold(), conf=0.7)
@@ -1357,6 +1483,8 @@ def _atom_part(m: re.Match, c: _Ctx) -> _Atom:
     )
     if q in ("tomorrow", "yesterday"):
         a.offset = {"days": 1 if q == "tomorrow" else -1}
+    if q == "last":  # "last night" began yesterday
+        a.offset = {"days": -1}
     if q in ("by",):
         a.mod = "ON_OR_BEFORE"
     if q.startswith("on "):
@@ -1430,6 +1558,13 @@ def _atom_set(m: re.Match, c: _Ctx) -> _Atom:
     g = {k: (v or "").casefold() for k, v in m.groupdict().items()}
     if g["wd"]:
         v = f"XXXX-WXX-{_WD_FORMS[g['wd'].rstrip('.')] + 1}"
+    elif g["mday"]:
+        v = f"XXXX-XX-{int(g['md']):02d}"
+    elif g["qt"]:
+        v = "P3M"
+    elif g["n"]:
+        unit = g["nu"].rstrip("s")
+        v = f"P{'T' if unit == 'hour' else ''}{_num(g['n'])}{unit[0].upper()}"
     elif g["u"]:
         v = {
             "day": "P1D",
@@ -1467,6 +1602,8 @@ def _atom_day_range(m: re.Match, c: _Ctx) -> _Atom | None:
     mo = _MONTHS[m["mon"].casefold().rstrip(".")]
     if not 1 <= d1 < d2 <= 31:
         return None
+    if m["sep"].casefold() == "and" and (m["lead"] or "").casefold() != "between":
+        return None  # "15th and 19th January" are two days
     if m["y"]:
         y = int(m["y"])
     elif c.today:
@@ -1481,6 +1618,33 @@ def _atom_day_range(m: re.Match, c: _Ctx) -> _Atom | None:
     a.lo, a.hi = _dt.datetime(y, mo, d1), _dt.datetime(y, mo, d2) + DAY
     a.value = f"{y}-{mo:02d}-{d1:02d}/{y}-{mo:02d}-{d2:02d}"
     a.is_range = True  # type: ignore[attr-defined]
+    return a
+
+
+def _atom_month_range(m: re.Match, c: _Ctx) -> _Atom | None:
+    lead, sep = (m["lead"] or "").casefold(), m["sep"].casefold()
+    if sep == "and" and lead != "between" or m["m1"].islower() or m["m2"].islower():
+        return None
+    m1, m2 = (_MONTHS[m[k].casefold().rstrip(".")] for k in ("m1", "m2"))
+    if m1 == m2:
+        return None
+    a = _Atom(m.start(), m.end(), "day", cue="range", conf=0.8)
+    a.is_range = True  # type: ignore[attr-defined]
+    t = c.today
+    if m["y"]:
+        y2 = int(m["y"])
+        y1 = y2 - (m1 > m2)
+    elif t:
+        y1 = t.year
+        y2 = y1 + (m1 > m2)
+        over = _month_span(y2, m2)[1].date() <= t
+        if over and not _past_tense(c.text, m.start()):
+            y1, y2 = y1 + 1, y2 + 1
+    else:
+        a.value = f"XXXX-{m1:02d}/XXXX-{m2:02d}"
+        return a
+    a.lo, a.hi = _month_span(y1, m1)[0], _month_span(y2, m2)[1]
+    a.value = f"{y1}-{m1:02d}/{y2}-{m2:02d}"
     return a
 
 
@@ -1499,6 +1663,8 @@ def _atom_duration_bare(m: re.Match, c: _Ctx) -> _Atom | None:
         return None  # "in 3 days" is a date, "the next 3 days" a period, "every 2 weeks" a set
     n = _num(m["n"])
     u = m["unit"].casefold()
+    if re.fullmatch(r"(?i)2day", m.group(0)):
+        return None  # "today", in a text message
     u = "min" if u.startswith("min") else u.rstrip("s")
     code = _DUR_CODE.get(u)
     if code is None:
@@ -1540,6 +1706,9 @@ def _atom_extra_set(m: re.Match, c: _Ctx) -> _Atom:
 _JOIN_DT = re.compile(
     r"(?i)^\s*(?:,\s*)?(?:at|by|around|about|from|on|@|-|,|before|after|in\s+the|this|from\s+about|between)?\s*(?:,\s*)?$"
 )
+# "moved from Saturday to next Saturday": two dates, not a span of days.
+_MOVED = re.compile(
+    r"(?i)\b(?:moved|changed|shifted|rescheduled|postponed|brought\s+forward)\s+from\s+$")
 _JOIN_RANGE = re.compile(r"(?i)^\s*(?:to|till|til|until|-|–|—|through|thru|and)\s*$")
 # A deadline word between a day and its time: "next tomorrow b4 5pm", "Friday no later than 4pm".
 # Only from a day to a clock or part of day, so "9am until Friday" stays two mentions.
@@ -1608,6 +1777,8 @@ def _resolve_part(clock: _Atom, part: tuple[int, int] | None) -> None:
     if part is None or not clock.open_ampm or clock.hour is None:
         return
     s, e = part
+    if e > 24:
+        s = 18  # people say "8 tonight", although the night itself starts later
     for h in (clock.hour, clock.hour + 12):
         if s <= h < e or s <= h + 24 < e:
             clock.hour, clock.open_ampm = h % 24, False
@@ -1627,6 +1798,10 @@ def _mentions(text: str, c: _Ctx) -> list[_Atom]:
     take(_RE_DURATION, lambda m: _atom_duration(m, c))
     take(_RE_DURATION_BARE, lambda m: _atom_duration_bare(m, c))
     take(_RE_DAY_RANGE, lambda m: _atom_day_range(m, c))
+    take(_RE_MONTH_RANGE, lambda m: _atom_month_range(m, c))
+    take(_RE_WD_CHAIN, lambda m: _atom_wd_chain(m, c))
+    take(_RE_HALF_HOUR, lambda m: _Atom(m.start(), m.end(), "duration", value="PT30M",
+                                        cue=m.group(0).casefold(), conf=0.85))
     take(_RE_WD_RANGE, lambda m: _atom_wd_range(m, c))
     take(_RE_HOLIDAY, lambda m: _atom_holiday(m, c))
     take(_RE_SW_DURATION, lambda m: _atom_sw_duration(m, c))
@@ -1681,8 +1856,8 @@ def _mentions(text: str, c: _Ctx) -> list[_Atom]:
     # "Wednesday 3 June": the date decides, the weekday only names it.
     out: list[_Atom] = []
     for a in kept:
-        if (out and getattr(out[-1], "is_weekday", False) and a.kind == "day"
-                and not getattr(a, "is_weekday", False) and a.lo is not None
+        if (out and getattr(out[-1], "names_day", False) and a.kind == "day"
+                and not getattr(a, "names_day", False) and a.lo is not None
                 and re.fullmatch(r"\s*,?\s*(?:the\s+)?", text[out[-1].end : a.start])):
             a.start = out[-1].start
             out[-1] = a
@@ -1889,6 +2064,29 @@ def _drop_stop(text: str, start: int, end: int) -> int:
     return end - 1
 
 
+def _event_date(text: str, x: _Atom, before: list[_Atom]) -> _dt.datetime | None:
+    """The date the text gave earlier for the event ``x`` counts from.
+
+    "Invoice dated August 1; payment due 30 days after the invoice": August 1.
+    """
+    stem = (x.rel or "").removeprefix("event:")[:4]
+    for d in reversed(before):
+        if d.lo is not None and d.kind_out in ("date", "datetime") and re.search(
+            rf"(?i)\b{re.escape(stem)}\w*(?:\s+(?:is|was|date|dated|on|of|placed|sent|received))*"
+            r"[\s:,]+$", text[max(0, d.start - 40) : d.start]
+        ):
+            return _midnight(d.lo.date())
+    return None
+
+
+def _hour_range(text: str, a: _Atom, b: _Atom) -> bool:
+    gap = text[a.end : b.start]
+    return bool(_JOIN_RANGE.match(gap)) and (
+        gap.strip().casefold() != "and"
+        or bool(re.search(r"(?i)\bbetween\s*$", text[max(0, a.start - 12) : a.start]))
+    )
+
+
 def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
     # 1. day + clock/part (either order), part + clock
     merged: list[list[_Atom]] = []
@@ -1936,6 +2134,19 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
             ):
                 prev.append(a)  # "Friday 8-5", "Mon to Sat, 9am-6pm": the hours of those days
                 continue
+            if (
+                (a.kind == "day" and not getattr(a, "is_range", False) or a.kind == "part")
+                and len(merged) > 1
+                and len(prev) == 1
+                and prev[0].kind == "clock"
+                and len(merged[-2]) == 1
+                and merged[-2][0].kind == "clock"
+                and _hour_range(text, merged[-2][0], prev[0])
+                and re.fullmatch(r"\s+(?:on\s+|in\s+the\s+)?|\s*,\s*", gap)
+            ):
+                merged.pop()
+                merged[-1] += [prev[0], a]  # "between 2 and 4pm today", "from 6 to 10 this morning"
+                continue
             pair = getattr(a, "pair", False)
             if pair and kinds not in ({"day"}, {"set"}) or getattr(prev[-1], "pair", False):
                 fits = False
@@ -1970,10 +2181,22 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
         lead = group[0]
         # chained: resolve against the previous date in the text
         for x in group:
+            if (x.rel or "").startswith("event:") and k not in following:
+                dated = _event_date(text, x, out)
+                if dated is not None:
+                    following[k] = dated
             if (x.rel or "").startswith("event:") and x.offset is not None and k in following:
                 x.rel = (
                     "previous"  # "30 days after invoice dated 3 November": the date that follows
                 )
+            step = getattr(x, "wd_step", None)
+            if step is not None:
+                base = following.get(k) or last_day
+                if base is not None:
+                    wd, way = step
+                    ahead = (way * (wd - base.weekday())) % 7 or 7
+                    x.lo = base + _D(days=way * ahead)
+                    x.hi, x.value = x.lo + DAY, _day_value(x.lo)
             if x.rel == "previous" and x.offset is not None:
                 base = following.get(k) or last_day or (_midnight(c.today) if c.today else None)
                 if base is not None:
@@ -2009,6 +2232,11 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
             else (c.today if c.today else None)
         )
         clock2 = next((x for x in group if x.kind == "clock" and x is not clock), None)
+        if clock2 is not None and day is None and lead.kind != "set":  # "from 6 to 10 this morning"
+            day = _Atom(clock.start, clock.start, "day")
+            if c.today:
+                day.lo = _midnight(c.today)
+                day.hi = day.lo + DAY
         if lead.kind == "set" and len(group) > 1:
             result = _timed_set(lead, clock, clock2, part)
         elif clock is not None and clock2 is not None and day is not None:
@@ -2082,6 +2310,7 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
                 _JOIN_RANGE.match(gap)
                 and p.kind_out == a.kind_out
                 and p.kind_out in ("date", "time", "datetime")
+                and not _MOVED.search(text[max(0, p.start - 30) : p.start])
                 and not (
                     gap.strip().casefold() == "and"
                     and not re.search(r"(?i)\bbetween\s*$", text[: p.start])
@@ -2185,6 +2414,9 @@ def _finish(text: str, atoms: list[_Atom], c: _Ctx) -> list[TimeMention]:
             mod = mod or _MOD.get(cue)
             if a.cue == cue:
                 a.conf = max(a.conf, 0.7)
+        if mod is None and a.kind_out in ("date", "time", "datetime") and _LATEST_AFTER.match(
+                text, a.end):
+            mod = "ON_OR_BEFORE"  # "Thursday latest", "5pm at the latest"
         if a.kind == "clock" and a.cue in ("between", "from") and a.kind_out != "range":
             mod = None
         grain = (
@@ -2247,6 +2479,7 @@ def extract_times(
     weekend: tuple[int, ...] = (5, 6),
     holidays: Iterable[_dt.date | str] = (),
     propose: Any = None,
+    read: Any = None,
 ) -> TimeMentions:
     """Find every time expression in a text and work out what it means.
 
@@ -2286,6 +2519,17 @@ def extract_times(
         proposal is added where they found nothing, or completes one mention
         with a clock time it lacked, on the same day. See
         :mod:`arche.llm.temporal`.
+    read : callable or LLMConfig, optional
+        Experimental. Takes the same kinds of value and asks the model to read
+        the whole text and say what each expression means, as steps from a
+        closed list ("the coming Friday", "two days after item 1"); code
+        computes every relative date from ``anchor``. It reads a clock time whose day
+        stands earlier in the text, "before then", and languages the rules know
+        little of. Words not in the text are dropped, and a clock time the rules
+        can read is theirs. What an expression means is the model's judgment,
+        not a check. The text goes to the model on every call. Not with
+        ``propose``. Set ``jurisdiction`` to the writer's country when known.
+        See :mod:`arche.llm.temporal_reader`.
 
     Returns
     -------
@@ -2298,7 +2542,8 @@ def extract_times(
     Raises
     ------
     ValueError
-        With ``propose``, when the model's answer is not a JSON array.
+        When the model's answer is not a JSON array, or ``read`` is given with
+        ``propose``.
 
     See Also
     --------
@@ -2320,8 +2565,11 @@ def extract_times(
     Swahili time counts from sunrise, so ``saa mbili asubuhi`` is 08:00.
     Nigerian ``next tomorrow`` is the day after tomorrow.
 
-    ``arche.time`` is experimental: the rules have not yet been scored on
-    held-out text.
+    ``arche.time`` is experimental. Scored once on 299 held-out texts in
+    English, Nigerian Pidgin, Swahili, Yoruba and Hausa, it found 84% of the
+    expressions and resolved 78% of those exactly, short of its pass marks
+    (90% each). It does not read most Yoruba and Hausa, and a clock time whose
+    day was given in an earlier sentence is placed on the anchor's day.
 
     Examples
     --------
@@ -2348,6 +2596,8 @@ def extract_times(
     >>> extract_times("Tutaonana saa mbili asubuhi kesho.", anchor=anchor)[0].value
     '2026-11-26T08:00'
     """
+    if read is not None and propose is not None:
+        raise ValueError("give read= or propose=, not both")
     if isinstance(anchor, str):
         anchor = _dt.datetime.fromisoformat(anchor)
     elif isinstance(anchor, _dt.date) and not isinstance(anchor, _dt.datetime):
@@ -2362,6 +2612,14 @@ def extract_times(
             out.append(m if not at
                        else dataclasses.replace(m, span=(m.span[0] + at, m.span[1] + at)))
     found = TimeMentions(out)
+    if read is not None and text.strip():
+        from arche.llm.temporal_reader import _read_times
+
+        found.proposal = _read_times(
+            text, out, anchor, jurisdiction=jurisdiction,
+            config=None if callable(read) else read,
+            complete_fn=read if callable(read) else None)
+        found[:] = found.proposal.mentions
     if propose is not None:
         from arche.llm.temporal import _propose_times
 

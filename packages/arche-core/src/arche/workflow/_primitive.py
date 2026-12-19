@@ -106,20 +106,20 @@ class Pipeline:
 
     Parameters
     ----------
-    jurisdiction:
+    jurisdiction : str, optional
         ISO 3166-1 alpha-2 code (e.g. ``"NG"``). When provided, only the
         per-country detector(s) for that jurisdiction run, and the matching
         statute is loaded automatically if ``statute`` is not given.
-    statute:
+    statute : str, optional
         Statute identifier (e.g. ``"NDPA-2023"``). When omitted, inferred
         from ``jurisdiction``: NG -> NDPA-2023, ZA -> POPIA, KE -> KENYA-DPA,
         GH -> GHANA-DPA. If neither is given, no policy is applied (raw
         detections are returned).
-    detectors:
+    detectors : list of str, optional
         Which detector packages to run. Defaults to a sensible per-country
         set when ``jurisdiction`` is provided: rule-based identifier
         detectors plus the cross-cutting names, locations, emails, phones.
-    backend:
+    backend : str
         What proposes the personal data the rules cannot see -- names the
         lexicon does not hold, addresses written as prose, dates of birth.
         ``"basic"`` (default) runs the rule packages alone: no model, no
@@ -128,16 +128,37 @@ class Pipeline:
         if it is not installed; ``"auto"`` adds it when installed and warns
         once when it is not. A proposal never overrides a validated
         detection; see :mod:`arche.detect.model` for the merge rule.
-    address_parsing:
+    address_parsing : bool
         Run ``arche.addr.parse_address`` over the text. Stage 1 / Week 3
         delivery; the field exists today as a forward-compatibility hook.
-    audit:
+    audit : bool
         Reserved: emit audit records into ``Result.audit_log`` for each
         detection and policy decision. Nothing writes the field yet.
-    tokenize_salt:
+    tokenize_salt : str
         Per-deployment salt for the ``tokenize`` policy action. Different
         salts across organizations prevent token re-identification leaks
         when redacted documents cross trust boundaries.
+    judge : str, LLMConfig or callable, optional
+        A language model that says whose each detail is, after everything else
+        has run: ``"ollama/qwen2.5:7b-instruct"``, an :class:`arche.llm.LLMConfig`,
+        or a callable from chat messages to the model's text. ``None`` (default) asks no model. Any
+        provider but a local Ollama is sent the text before it is masked; see
+        :mod:`arche.detect.judge`.
+    overlays : list of str, optional
+        Regulatory overlays (``"EU-AI-ACT"``) read last, over the finished
+        outcomes; each adds its obligations to ``Result.metadata``.
+    transparency_notice : str, optional
+        The operator's own notice, as evidence for an overlay's transparency
+        obligation. Without one that obligation reads unsatisfied.
+    on_uncovered : str
+        What to do when no pack covers the jurisdiction: ``"silent"``
+        (default), ``"warn"``, or ``"baseline"`` for arche's conservative floor.
+
+    Examples
+    --------
+    >>> from arche import Pipeline
+    >>> Pipeline(jurisdiction="NG").process("Call me on 0803 555 7890.").metadata["statute_id"]
+    'NDPA-2023'
     """
 
     #: Kept as a class attribute for the callers that already read it, but the
@@ -167,8 +188,17 @@ class Pipeline:
         transparency_notice: str | None = None,
         on_uncovered: str = "silent",
         backend: str = "basic",
+        judge: Any | None = None,
     ):
         from arche.detect.model import resolve_backend
+
+        if judge is not None:  # a wrong type fails here, not at the first document
+            from arche.detect.judge import describe as describe_judge
+            from arche.llm import as_config
+
+            judge = as_config(judge)
+            describe_judge(judge)
+        self.judge = judge
 
         self.backend = resolve_backend(backend)
         self.jurisdiction = jurisdiction.upper() if jurisdiction else None
@@ -358,6 +388,25 @@ class Pipeline:
             if proposals:
                 detections = merge(detections, proposals)
 
+        # 1b. Whose is each one? A shared mailbox, a switchboard and a company's
+        #     number are an organisation's, and the pack treats them as such.
+        if detections:
+            from arche.detect.owner import settle_owners
+
+            detections = settle_owners(text, detections, jurisdiction=self.jurisdiction)
+            if "names" in self.effective_detectors():
+                from arche.detect.names import repeat_names
+
+                detections = repeat_names(text, detections)
+
+        # 1c. Opt-in: a language model answers "whose is it?" where the rules could not.
+        judged: dict[str, Any] | None = None
+        if self.judge is not None:
+            from arche.detect.judge import judge_owners
+
+            detections, judged = judge_owners(
+                text, detections, self.judge, statute=self._ensure_statute())
+
         # 2. Statute-aware enrichment (Lane A 1B, 2026-05-22 detection-first
         # reposition). When a statute is loaded, walk each Detection and
         # populate sensitivity_tier + regulatory_citation from the statute
@@ -433,6 +482,7 @@ class Pipeline:
                 "address_parsing": self.address_parsing,
                 "audit": self.audit,
                 "pipeline_version": "v0.2",
+                **({"judge": judged} if judged is not None else {}),
             },
         )
 
@@ -484,6 +534,7 @@ class Pipeline:
             "statute": self.statute_id,
             "detectors": list(self.detector_packages),
             "backend": self.backend,
+            **({"judge": True} if self.judge is not None else {}),
             "address_parsing": self.address_parsing,
             "audit": self.audit,
             "overlays": list(self.overlays),
@@ -565,6 +616,9 @@ class Pipeline:
                 # arche.addr.Address dataclass to canonical Detection with
                 # street/city/region/country in metadata (Lane A7 from the
                 # 2026-05-22 eng review §1 issue 6 locked decision).
+                # Homes told in words, by label, code or coordinates run beside it.
+                from arche.detect.locations.described import detect_described
+                results.extend(detect_described(text, self.jurisdiction))
                 try:
                     from arche.addr import parse_addresses
                     for addr in parse_addresses(text):
@@ -612,7 +666,12 @@ class Pipeline:
                 # MRN, health-plan id, VIN, device id; URLs that name a person
                 # (PII-8-URL) apart from those that do not (PII-8-URL_OTHER).
                 from arche.detect.records import detect_record_ids
-                results.extend(detect_record_ids(text))
+                found = [(r.start, r.end) for r in results if hasattr(r, "id_type")]
+                results.extend(
+                    d for d in detect_record_ids(text, self.jurisdiction)
+                    if d.category != "PII-2-PASSPORT"
+                    or not any(s < d.end and d.start < e for s, e in found)
+                )
             elif pkg == "financial":
                 # IBANs (mod-97), cards (Luhn), sort codes and labelled account numbers: every
                 # statute pack governs PII-5-BANK_ACCOUNT and PII-5-CARD, and only a model

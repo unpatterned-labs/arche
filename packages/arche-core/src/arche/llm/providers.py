@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 _log = logging.getLogger("arche.llm")
 
 
-def complete(config: LLMConfig, messages: list[dict[str, str]]) -> str:
+def complete(config: LLMConfig, messages: list[dict[str, str]], *, array: bool = False) -> str:
     """Send a chat completion request to the configured LLM provider.
 
     Returns the assistant's response text.  Raises on API errors.
@@ -49,6 +49,9 @@ def complete(config: LLMConfig, messages: list[dict[str, str]]) -> str:
         Provider configuration (model, API key, etc.).
     messages:
         Chat messages in OpenAI format (list of ``{"role": ..., "content": ...}``).
+    array:
+        The messages ask for a JSON array. Ollama's plain JSON mode stops after
+        one object, so a list of places or times would lose all but its first.
 
     Returns
     -------
@@ -65,7 +68,7 @@ def complete(config: LLMConfig, messages: list[dict[str, str]]) -> str:
     elif config.provider == "anthropic":
         return _complete_anthropic(config, messages)
     elif config.provider == "ollama":
-        return _complete_ollama(config, messages)
+        return _complete_ollama(config, messages, array)
     elif config.provider == "litellm":
         return _complete_litellm(config, messages)
     else:
@@ -111,6 +114,7 @@ def _complete_anthropic(config: LLMConfig, messages: list[dict[str, str]]) -> st
         api_key=config.api_key,  # None = uses ANTHROPIC_API_KEY env var
         timeout=config.timeout,
     )
+    # No temperature: the Messages API refuses sampling settings.
     # Anthropic uses system as a separate param
     system_msg = ""
     chat_messages = []
@@ -124,11 +128,11 @@ def _complete_anthropic(config: LLMConfig, messages: list[dict[str, str]]) -> st
         model=config.model,
         system=system_msg,
         messages=chat_messages,
-        temperature=config.temperature,
         max_tokens=config.max_tokens,
         **config.extra,
     )
-    return response.content[0].text
+    # A thinking model's first block is its thinking, so take the text blocks.
+    return "".join(b.text for b in response.content if getattr(b, "type", "text") == "text")
 
 
 def _unwrap_list(value: object) -> object:
@@ -186,7 +190,8 @@ def ollama_base_url(config: LLMConfig) -> str:
     return f"{scheme}://{host}{sep}{port}"
 
 
-def _ollama_payload(config: LLMConfig, messages: list[dict[str, str]]) -> dict:
+def _ollama_payload(config: LLMConfig, messages: list[dict[str, str]],
+                    array: bool = False) -> dict:
     extra = dict(config.extra)
     options = {"temperature": config.temperature, "num_predict": config.max_tokens}
     options.update(_seed(config))
@@ -195,32 +200,59 @@ def _ollama_payload(config: LLMConfig, messages: list[dict[str, str]]) -> dict:
         "model": config.model,
         "messages": messages,
         "stream": False,
-        "format": "json",
+        "format": {"type": "array", "items": {"type": "object"}} if array else "json",
         "options": options,
     }
     payload.update(extra)
     return payload
 
 
-def _complete_ollama(config: LLMConfig, messages: list[dict[str, str]]) -> str:
+def _complete_ollama(config: LLMConfig, messages: list[dict[str, str]],
+                     array: bool = False) -> str:
     """Ollama local model completion.  No extra dependencies -- uses urllib."""
+    return _post_ollama(config, _ollama_payload(config, messages, array))["message"]["content"]
+
+
+def letter_odds(config: LLMConfig, messages: list[dict[str, str]],
+                letters: tuple[str, str] = ("A", "B")) -> float | None:
+    """Log odds of the first letter over the second, for a question answered with one letter.
+
+    How sure a local model is, read from the probability it gave each letter rather than from
+    what it says about itself. Ollama only. ``None`` when the model gave neither letter any weight.
+    """
+    if config.provider != "ollama":
+        raise ValueError("letter_odds needs provider='ollama'")
+    payload = _ollama_payload(config, messages)
+    payload.pop("format", None)  # a letter, not JSON
+    payload.update(logprobs=True, top_logprobs=20)
+    payload["options"]["num_predict"] = 1
+    data = _post_ollama(config, payload)
+    if "logprobs" not in data:
+        raise RuntimeError("this Ollama does not return token probabilities (logprobs); "
+                           "update Ollama to a version that does")
+    top = {t["token"]: t["logprob"] for x in (data["logprobs"] or [])[:1]
+           for t in x.get("top_logprobs") or []}
+    first, second = letters
+    if first not in top and second not in top:
+        return None
+    return top.get(first, -30.0) - top.get(second, -30.0)
+
+
+def _post_ollama(config: LLMConfig, payload: dict) -> dict:
     import urllib.request
 
     url = f"{ollama_base_url(config)}/api/chat"
-    payload = json.dumps(_ollama_payload(config, messages)).encode()
-
     req = urllib.request.Request(
-        url, data=payload, headers={"Content-Type": "application/json"},
+        url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(req, timeout=config.timeout) as resp:
-            data = json.loads(resp.read())
+            return json.loads(resp.read())
     except Exception as exc:
         raise RuntimeError(
             f"Ollama request failed ({url}): {exc}. "
             "Ensure Ollama is running: https://ollama.com"
         ) from exc
-    return data["message"]["content"]
 
 
 def _complete_litellm(config: LLMConfig, messages: list[dict[str, str]]) -> str:

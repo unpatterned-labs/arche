@@ -278,3 +278,8 @@ class TestNoOverclaimedPacks:
         neither may quietly borrow the other's code.
         """
         assert "CA" not in Pipeline._STATUTE_FOR_JURISDICTION
+
+
+def test_the_floor_truncates_ip_addresses_as_gdpr_does():
+    from arche.policy import load_statute
+    assert load_statute("BASELINE").action_for("PII-8-IP_ADDRESS")[0] == "generalize"

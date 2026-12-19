@@ -112,7 +112,8 @@ def test_basic_never_touches_the_model(no_model):
 
 
 def test_the_model_finds_the_name_the_lexicon_does_not_hold(fake_pii_model):
-    basic = Pipeline(jurisdiction="NG").process(TEXT)
+    unplaced = "Zephyrine Quill came by."  # no label, title or greeting to go by
+    basic = Pipeline(jurisdiction="NG").process(unplaced)
     assert not [d for d in basic.detections if "Zephyrine" in d.text]
     with_model = Pipeline(jurisdiction="NG", backend="gliner2-pii").process(TEXT)
     names = [d for d in with_model.detections if d.text == "Zephyrine Quill"]
@@ -138,7 +139,9 @@ def test_the_redaction_covers_what_the_model_proposed(fake_pii_model):
 
 def test_an_unmapped_label_is_dropped_not_invented(fake_pii_model):
     result = Pipeline(jurisdiction="NG", backend="gliner2-pii").process(TEXT)
-    assert not [d for d in result.detections if "zq_2026" in d.text]
+    found = [d for d in result.detections if "zq_2026" in d.text]
+    # the rules read it; the model's label is dropped
+    assert all(d.detector.startswith("rule:") for d in found)
     assert "username" in UNMAPPED and "username" not in CATEGORY_FOR_LABEL
 
 

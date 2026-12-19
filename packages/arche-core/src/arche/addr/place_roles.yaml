@@ -17,7 +17,7 @@
 # via = MOVELINK midPoint, location = the ground of a static relation.
 
 pack: arche.place_roles
-version: v1
+version: v2
 description: >
   Cue vocabulary for spatial role labeling of place mentions:
   origin / destination / location / via, with structural abstention
@@ -37,17 +37,26 @@ rules:
     cues: ["daga", "kutoka", "lati", "comot from"]   # ha, sw, yo, pcm
     priority: 50
     min_span_tier: 1
+  - id: motion_origin_local
+    role: origin
+    # Words that only mean "left" or "from": no gazetteer needed (pcm, sw, shorthand).
+    cues: ["comot", "don comot", "frm", "nimetoka", "ametoka", "tumetoka", "wametoka",
+           "imetoka", "ilitoka"]
+    priority: 50
   - id: pickup_origin
     role: origin
     cues: ["pick up at", "pick up from", "pickup at", "pickup from",
            "picked up at", "picked up from", "picking up from",
-           "collect from", "collect at", "collected from", "collecting from"]
+           "collect from", "collect at", "collected from", "collecting from",
+           "p/u", "pu:", "coll:", "collection:", "loaded at", "loaded in", "loads in", "loads at",
+           "load at", "load in", "ex"]
     priority: 50
   - id: departs_origin
     role: origin
     cues: ["leaving", "leaves", "departing from", "departs from",
            "ships from", "shipped from", "dispatched from",
-           "originating from", "sent from"]
+           "originating from", "sent from", "left", "leave", "shipped out of",
+           "cleared at", "set out from", "set off from"]
     priority: 50
 
   # ── destination (MOVELINK goal; TO-path) ────────────────────────────────
@@ -61,18 +70,28 @@ rules:
            "send am go", "carry go"]
     priority: 50
     min_span_tier: 1
+  - id: motion_destination_local
+    role: destination
+    cues: ["don reach", "go reach", "dey go", "don land", "nitafika", "amefika", "nimefika",
+           "tumefika", "imefika", "ilifika", "itafika"]
+    priority: 50
   - id: deliver_destination
     role: destination
     cues: ["deliver to", "deliver at", "delivery to", "delivered to",
            "drop off at", "drop at", "dropoff at", "drops at",
            "send to", "ship to", "return to", "take it to", "take them to",
-           "take her to", "take him to", "bring it to"]
+           "take her to", "take him to", "bring it to", "deliver", "del:", "delivery:",
+           "off in", "off at", "drop off in", "dropped off in", "half off in",
+           "hand them over in", "hand over in", "handed over in", "with you in",
+           "received in", "receiver:", "destination", "relocated to", "moving to", "moved to"]
     priority: 50
   - id: arrives_destination
     role: destination
     cues: ["arriving at", "arrives at", "arrive at", "bound for",
            "headed to", "heading to", "en route to", "going to",
-           "destined for"]
+           "destined for", "entered", "arrived in", "arrived at", "arrives in", "arrive in",
+           "be in", "should be in", "in the direction of", "on my way to", "way to", "up to",
+           "got to", "reached"]
     priority: 50
   - id: for_destination
     role: destination
@@ -84,7 +103,9 @@ rules:
   - id: via_waypoint
     role: via
     cues: ["via", "through", "passing through", "stopping at",
-           "by way of", "routed through"]
+           "by way of", "routed through", "stops in", "stops at", "stopping in", "stopped in",
+           "stopped at", "round by", "got as far as", "as far as", "change at",
+           "changed at"]
     priority: 50
 
   # ── location (ground of a static relation) ──────────────────────────────

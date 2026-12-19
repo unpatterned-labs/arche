@@ -30,12 +30,12 @@ def _validate_kra_pin(text: str) -> tuple[bool, dict]:
 
 
 def _validate_nhif(text: str) -> tuple[bool, dict]:
-    """Kenyan NHIF (National Hospital Insurance Fund) - 8 to 9 digits.
+    """Kenyan NHIF (National Hospital Insurance Fund) - 6 to 9 digits; older cards are shorter.
 
     Format-only validation.
     """
     digits = re.sub(r"\s+", "", text)
-    if not digits.isdigit() or len(digits) not in (8, 9):
+    if not digits.isdigit() or not 6 <= len(digits) <= 9:
         return False, {}
     return True, {}
 
@@ -93,7 +93,7 @@ KE_PATTERNS: dict[str, dict] = {
         # sit at 0.40-0.45.
         "pattern": re.compile(
             r"\bhuduma\s*(?:namba|number|no\.?|#)?\s*[:\-]?\s*"
-            r"(?<![A-Za-z0-9])([0-9]{8,12})(?![A-Za-z0-9])",
+            r"(?<![A-Za-z0-9])([0-9](?: ?[0-9]){7,11})(?![A-Za-z0-9])",
             re.IGNORECASE,
         ),
         "validator": _validate_huduma,
@@ -113,11 +113,11 @@ KE_PATTERNS: dict[str, dict] = {
     "KE_NHIF": {
         "country": "KE",
         "id_type": "NHIF",
-        "description": "Kenya NHIF number: 8 or 9 digits, cue-anchored",
+        "description": "Kenya NHIF number: 6 to 9 digits, cue-anchored",
         "pattern": re.compile(
             r"\bnhif(?:\s*(?:card|no\.?|number|#|member(?:ship)?))?(?![a-z])"
             r"[^0-9\n]{0,20}?"
-            r"(?<![0-9])(\d{8,9})(?![0-9])",
+            r"(?<![0-9])(\d{6,9})(?![0-9])",
             re.IGNORECASE,
         ),
         "validator": _validate_nhif,
