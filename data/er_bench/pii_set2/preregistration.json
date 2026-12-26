@@ -1,0 +1,33 @@
+{
+ "schema": "arche.pii_set2.preregistration.v1",
+ "rules": {
+  "decides": "arche + Qwen2.5 7B (4-bit, Ollama, local) as judge: deidentify (rules + GLiNER2-PII) with the text's country given, then the model's whose-is-it judgement; named before the run as the arrangement that decides",
+  "hidden": "at least 90% of the `mask` items have every letter and digit masked",
+  "false_alarms": "at most 10% of look-alikes are masked (the dead and company accounts apart)",
+  "passes": "both, on the point estimates; 95% intervals from 2,000 resamples of texts, seed 0, are reported",
+  "agreed": "the maintainer, 17 Dec 2026, before any score on this set",
+  "reported_beside_it": "arche alone (rules + GLiNER2-PII); arche rules only; Presidio with its default English model, at score 0.35, without DATE_TIME; Haiku 5.5",
+  "known_before": "on practice texts written the same way but never used here: arche alone 88.6% hidden / 8.4% look-alikes masked; with the local judge 91.2% / 5.6%"
+ },
+ "texts": 200,
+ "items": {
+  "mask": 519,
+  "not": 463,
+  "context": 372
+ },
+ "pins": {
+  "judge_script": "the judge as later built into arche (arche.detect.judge), which makes the same decisions on 660 practice texts",
+  "judge_model": {
+   "qwen2.5:7b-instruct": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e"
+  },
+  "arche_source": "sha256:4b214ba26d4c91622a4c5f648acd850a8cda92d721081f37a0e792931d88ac8a",
+  "texts": "sha256:9f96ead2e2e05ad1ee828f175e1091f64c1c22fdef195a59f27bd06d54224c95",
+  "truth": "sha256:cbb6084b119dd4148b0098bb7de7b2ea6487ae483f6c726ddbedb173f6564c75",
+  "gliner2_pii_revisions": [
+   "1cb4166094dc58fa8d836429f060d6c95f62b495",
+   "bb79244e189b0b5ae62b0abe00922b5931800864"
+  ],
+  "presidio": "2.2.362",
+  "spacy_model": "3.8.0"
+ }
+}

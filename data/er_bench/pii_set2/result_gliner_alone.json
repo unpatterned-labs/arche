@@ -1,0 +1,11 @@
+{
+ "setup": "gliner_alone_setup.json, written before the run",
+ "date": "2026-12-20",
+ "note": "scored after the sealed run, with arche unchanged; arche's arms reproduce the sealed result exactly",
+ "sealed": {"GLiNER2-PII alone": {"hidden": 0.819, "false_alarms": 0.298},
+            "arche, rules only": {"hidden": 0.817, "false_alarms": 0.048},
+            "arche, rules + GLiNER2-PII": {"hidden": 0.925, "false_alarms": 0.077}},
+ "public": {"GLiNER2-PII alone": {"hidden": 0.815, "false_alarms": 0.293},
+            "arche, rules only": {"hidden": 0.802, "false_alarms": 0.048},
+            "arche, rules + GLiNER2-PII": {"hidden": 0.925, "false_alarms": 0.074}}
+}

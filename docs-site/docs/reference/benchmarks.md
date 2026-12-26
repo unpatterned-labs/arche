@@ -40,6 +40,80 @@ Where a published result exists, it is reproduced first and the reproduction is 
 
 **Numbers.** Every table is copied from the result file its script writes. Where a run wobbles between days (Splink's unseeded u-sampling), the wobble is stated rather than a single draw quoted as a constant.
 
+## December 2026: tests scored once on held-out data
+
+Each result below was scored once, on data the method was not built on, against pass marks written down before the run. A result that
+missed its mark is reported the same way as one that passed.
+
+### Personal data on invented texts (PII set 2) {#pii-set-2}
+
+200 invented texts from six countries, 519 personal details to hide and 416 look-alikes to leave. Pass marks, set before the run: at least
+90% of personal details fully hidden and at most 10% of look-alikes masked, for arche with a local model as judge. **Passed.**
+
+| Method | Personal details fully hidden | Look-alikes masked |
+|---|---|---|
+| GLiNER2-PII alone (scored after the run, set-up written first) | 81.9% | 29.8% |
+| arche, rules only | 81.7% | 4.8% |
+| arche, rules + GLiNER2-PII | 92.5% | 7.7% |
+| arche + Qwen2.5 7B as judge, on the same machine (decided the test) | 93.3% | 4.8% |
+| Presidio, default English model | 58.4% | 19.5% |
+| Claude Haiku 5.5, text sent to the provider | 96.7% | 2.9% |
+
+The set, its answer key, the pass marks and both results are in `data/er_bench/pii_set2/`. Its invented numbers were replaced before
+publishing, in case any belonged to a real person; on that public edition arche with GLiNER2-PII also hides 92.5%, and the script
+reproduces it: `uv run python data/scripts/benchmark_pii_set2.py`. Invented, short texts: not evidence about real records.
+
+### A language model as judge, local or larger {#judge-models}
+
+On 200 further invented texts, never used to build the judge: arche alone hid 88.6% and masked 8.4% of look-alikes; with Qwen2.5 7B on
+the same machine, 91.2% and 5.6%; with Claude Haiku 5.5 as judge, 96.0% and 1.4%. These are the `judge=` option. Not yet reproducible
+from public material: the texts are not published.
+
+### Graph facts shown to a model {#graph-facts}
+
+2,127 registered charities of England and Wales whose company, on the Companies House register, has a different name. A model (Claude
+Haiku 5.5) chose each charity's company from up to 10 candidates, once with names and addresses only, once also with graph facts:
+former names, how many companies share the address, and company-to-company ownership. Pass mark, set before the run: at least 30% fewer
+wrong matches, or 2 points more right. **Passed on fewer wrong.**
+
+| | Right | Wrong | Missed | Left for a person |
+|---|---|---|---|---|
+| Names and addresses | 1,750 | 88 | 102 | 187 |
+| Plus graph facts | 1,774 | 43 | 118 | 192 |
+
+Most of the gain was in saying "none" when the true company was not among the candidates. Where it was, the model became more careful:
+fewer wrong, and also fewer right. Public data (Charity Commission, Companies House); the scripts are not yet published, so this is not
+yet reproducible from public material.
+
+### Name history: a name another company used to have {#name-history}
+
+30,159 charities with a company number. Matching on an identical name gave 28,037 matches. The check "another company used to have this
+name" flagged 147 of them (0.5%); 7 of those were wrong, 23 times the rate among the rest. **Passed.** Asking a model about the flagged
+ones, with the name history shown, **did not pass**: wrong fell from 7 to 2, but right fell from 140 to 89, so arche sends them to a
+person. 60 of the 65 wrong matches were charities whose own company number belongs to a company that never had their name.
+
+### Addresses: arche, libpostal and the Pelias parser {#addresses}
+
+Every field of the address right (house, street, landmark, area, town, region, postcode), on addresses labelled by hand and not seen
+while the rules were written:
+
+| Set | arche | libpostal | Pelias parser |
+|---|---|---|---|
+| 250 Nigerian, Kenyan and Ghanaian addresses | 52% | 16% | 15% |
+| 200 UK, US, Australian and South African addresses | 72% | 73% | not run |
+
+arche reads African addresses, landmarks and directions much better; on Western addresses it is level with libpostal. Neither label set
+is published, so these are not reproducible from public material.
+
+### arche against search and a language model {#head-to-head}
+
+Three lists with known answers: Nigerian health facilities (1,500), UK care providers against Companies House (1,124) and products
+(1,051). arche with a language model was compared with exact matching, then search, then the same language model. arche had to win a
+lane by a margin set before the run. **It won none of the three.** With Claude Fable 5.2 deciding, the two were level overall (3,188 and
+3,185 right); arche used 46% fewer model calls. What arche keeps from this is what the rival does not have: masking, the decision
+record, review, and the graph checks above. The Nigerian lists cannot be republished, so that lane is not reproducible from public
+material.
+
 ## Against Splink
 
 [Splink](https://moj-analytical-services.github.io/splink/) is the closest thing to a standard in probabilistic record linkage, and it does inference better than arche does: Fellegi-Sunter with EM-trained m and u parameters, term frequency adjustments, the full apparatus. arche's claim is not that it estimates better, it is that most of the available gain sits in what the records look like before any estimator sees them. Handing a better estimator the same records is the way to test that. Five datasets below; arche loses four of them, and the losses come first.

@@ -7,64 +7,61 @@ hide:
 <section class="hero">
 <div class="hero-copy">
 <p class="kicker">Open-source Python library</p>
-<h1>Are these the same thing?</h1>
-<p class="lede">Two records, or two documents, spelled differently, sharing an id. arche reads the fields out of the text, says whether they are one thing, shows the evidence, says <em>review</em> when it should, and keeps a receipt you can replay next year.</p>
+<h1>Linked, protected, explained.</h1>
+<p class="lede">arche turns messy documents and records into data you can trust. It decides which records are about the same person, place or organisation, and says <em>review</em> when it cannot tell. It finds the personal data in them and masks what each country's policy pack says to mask. Every decision has an id you can look up, explain and replay. It runs on your own machine.</p>
 <p class="actions"><a class="btn" href="get-started/five-minutes/">Get started</a><a class="btn secondary" href="how-it-works/">Read how it works</a></p>
-<p class="position">Fellegi-Sunter computes the probability. <strong>arche reads the documents, gates the merge and keeps the receipt.</strong></p>
+<p class="position">Search and a language model can propose a match. <strong>arche decides it, protects the people in it and keeps the record.</strong></p>
 </div>
 <div class="term"><div class="term-bar"><i></i><i></i><i></i><span>terminal</span></div>
 <pre><span class="dim">$</span> pip install arche-core
-<span class="dim">$</span> arche compare --text --json - \
-    "Adesola Okonkwo, NIN 12345678901, adesola@example.com" \
-    "Adesola E. Okonkwo, NIN 12345678901, 124 Maple Street"
+<span class="dim">$</span> arche redact --jurisdiction NG --backend basic --method mask --text \
+    "Patient Amina Bello (NIN 12345678901) called from 0803 000 0412.
+     Send the bill to accounts@lagosclinic.example."
 
-<span class="dim">{</span>
-<span class="dim">  "identity":</span> "same_entity",
-<span class="dim">  "action":</span> "merge",
-<span class="dim">  "basis":</span> "corroborated",
-<span class="dim">  "explanation":</span> "national ID match; name similarity 80%",
-<span class="dim">  "factors":</span> {"name": 0.8, "national_id": 1.0, "name_tf": 0.7233},
-<span class="ok">  "decision_id": "dec:sha256:8912e7da95835995ea26b78045221e…"</span>
-<span class="dim">}</span></pre>
+Patient [NAME] [NAME] (NIN [NIN]) called from [PHONE].
+Send the bill to accounts@lagosclinic.example.
+<span class="ok">5 span(s) under NDPA-2023 (NG, basic, mask)  decision_id red:sha256:b02c03ba…</span></pre>
 </div>
 </section>
 
+<div class="figure-wrap"><img class="figure" src="assets/arche-how-it-works.png" alt="How arche works: documents and records are read, personal data is found and masked, records are linked and checked against your identity graph, unsure cases go to a person, and every decision is recorded."></div>
+
 <section class="cards">
 <div class="card">
-<h3>It reads the documents</h3>
-<p>A bank statement, an invoice and a payslip in; one record per document out, with the fields arche read and where it read them; each resolved against the others. Plain text, PDF, DOCX and scans, on your machine.</p>
+<h3>It links</h3>
+<p>Two records, two lists, one list, or a folder of documents. <code>same_entity</code>, <code>review</code> or <code>different</code>, with the evidence. An identity graph you already have (Neo4j, Ladybug, RDF, DuckDB) can check each match.</p>
 </div>
 <div class="card">
-<h3>It refuses to guess</h3>
-<p><code>review</code> is a real answer. Two identical strings that are ordinary words are held apart, and the page says why. No jurisdiction it can infer, no statute that covers the country, no distinctive agreement: each comes back as its own answer, never as a verdict dressed up.</p>
+<h3>It protects</h3>
+<p>Names, ids, phones and homes in text from Nigeria, Kenya, Ghana, South Africa, the UK, the EU and the US. It tells a person's details from an organisation's, and cites the section of the law behind each mask.</p>
 </div>
 <div class="card">
-<h3>Every decision has an id</h3>
-<p><code>decision_id</code> is a content hash over the evidence and the pinned versions. Same inputs, same id, byte for byte. Look it up, explain it, replay it, sign it, hand it to someone who does not trust you.</p>
+<h3>It explains</h3>
+<p><code>decision_id</code> is a content hash over the evidence and the pinned versions. Keep it in a ledger to look it up, explain it and replay it; sign it for someone who does not trust you. Model-made decisions are recorded but not replayed.</p>
 </div>
 <div class="card">
-<h3>The law is attached</h3>
-<p><code>detect_pii</code> returns every span with the statute section it falls under. <code>deidentify</code> returns the copy the statute permits. A redaction under the wrong law looks finished and is not, so arche refuses when the evidence for the jurisdiction is thin.</p>
+<h3>It stays with you</h3>
+<p>The base install needs no network and no model. A local model can judge whose a detail is or settle an unclear match; any other provider is sent the text only if you choose it, and the record says which ran.</p>
 </div>
 </section>
 
 <section class="for-section">
 <p class="section-title">Built for</p>
 <div class="for">
-<div><h3>Supplier onboarding</h3><p>A vendor form, a bank statement and a registry extract that spell one company three ways. Resolve them to one record with the evidence, and keep the receipt for the audit.</p></div>
-<div><h3>Delivery addresses</h3><p><em>The blue gate behind Elim Pharmacy, 124 Elim Streat.</em> A verified endpoint when the evidence is strong, one short question when it is close, an honest refusal when it is weak.</p></div>
-<div><h3>Public registers</h3><p>Schools, clinics and companies across two lists that disagree on spelling, coordinates and ids. Batch resolution with Splink underneath when the batch is large enough to train it.</p></div>
-<div><h3>Data handed to a model</h3><p>What is in this text, under which law, and what may leave the machine. A fail-closed guard in front of any provider, and an MCP server so an agent asks before it sends.</p></div>
+<div><h3>Linking sensitive records</h3><p>An identity register, a civil registry and a health insurer each run arche where their records are, and answer "is this person yours?" with a signed decision, never the record. <a href="how-it-works/linking-sensitive-records/">How</a></p></div>
+<div><h3>Public registers</h3><p>Charities, clinics, schools and companies across lists that disagree on spelling, places and ids, with former names and ownership from your graph.</p></div>
+<div><h3>Data handed to a model</h3><p>What is in this text, whose it is, under which law, and what may leave the machine. An MCP server so an agent masks before it sends.</p></div>
+<div><h3>Delivery addresses</h3><p><em>The blue gate behind Elim Pharmacy, 124 Elim Streat.</em> A verified place when the evidence is strong, one short question when it is close, an honest refusal when it is weak.</p></div>
 </div>
 </section>
 
 <section class="for-section">
-<p class="section-title">What it can do now</p>
+<p class="section-title">What is measured</p>
 <div class="for">
-<div><h3>Link a list to its register</h3><p>UK care providers against Companies House: 98.2% linked at 99.70% precision, exact names first and the engine for the rest. A different word in the name holds a pair for review instead of merging it.</p></div>
-<div><h3>Find a company by another name</h3><p>A previous name, a trading name, a name in another language. The organisation encoder finds the true company among its first 10 candidates for 77.5% of unseen names from outside Africa, against 67.5% for TF-IDF. It proposes; the engine decides. <a href="guides/find-by-another-name/">How</a>.</p></div>
-<div><h3>Read African addresses</h3><p>Every field right on 52% of hand-labelled Nigerian, Kenyan and Ghanaian addresses, against 16% for libpostal. Landmark directions and time expressions are read too; both are early and not yet passing their tests.</p></div>
-<div><h3>Check the reviewer, not only the engine</h3><p>Review packs can carry pairs made wrong on purpose. The export says how many were caught and how fast each call was made, so a hurried review shows. <a href="how-it-works/improving-a-match/">Where each step stands</a>.</p></div>
+<div><h3>Personal data</h3><p>On 200 invented texts from six countries, arche with its small local model hid <a href="reference/benchmarks/#pii-set-2">92.5% of personal details</a>; Presidio hid <a href="reference/benchmarks/#pii-set-2">58.4%</a>, GLiNER2-PII alone <a href="reference/benchmarks/#pii-set-2">81.9%</a>.</p></div>
+<div><h3>Graph facts</h3><p>Shown to a model choosing a charity's company, former names, shared addresses and ownership cut wrong matches <a href="reference/benchmarks/#graph-facts">from 88 to 43</a>.</p></div>
+<div><h3>African addresses</h3><p>Every field right on <a href="reference/benchmarks/#addresses">52% of Nigerian, Kenyan and Ghanaian addresses, against 16% for libpostal</a>; level with libpostal on Western addresses.</p></div>
+<div><h3>What went against us</h3><p>Matched against search and a language model, arche's engine <a href="reference/benchmarks/#head-to-head">won none of three lists</a>. Every result, for and against, is on <a href="reference/benchmarks/">Benchmarks</a>, and beside other tools on <a href="reference/compared/">arche and other tools</a>.</p></div>
 </div>
 </section>
 
@@ -137,6 +134,7 @@ NAME_f71c6342 NAME_925a28e1, NIN [NIN], address: [ADDRESS], EMAIL_3f6caee6
 <a href="how-it-works/backends/">Backends: arche, Splink, auto</a>
 <a href="how-it-works/jurisdictions/">Jurisdictions and statutes</a>
 <a href="how-it-works/attestation/">Attested answers</a>
+<a href="how-it-works/linking-sensitive-records/">Linking sensitive records</a>
 </div>
 <div>
 <a class="map-kicker" href="reference/">Reference</a>
@@ -145,6 +143,7 @@ NAME_f71c6342 NAME_925a28e1, NIN [NIN], address: [ADDRESS], EMAIL_3f6caee6
 <a href="reference/http-api/">HTTP API</a>
 <a href="reference/mcp-tools/">MCP tools</a>
 <a href="reference/benchmarks/">Benchmarks</a>
+<a href="reference/compared/">arche and other tools</a>
 <a class="map-kicker map-kicker--second" href="writing/">Writing</a>
 <a href="writing/what-a-name-list-is-worth/">What a name list is worth</a>
 <a href="writing/similar-is-not-the-same/">Similar is not the same</a>

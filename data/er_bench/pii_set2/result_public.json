@@ -1,0 +1,1031 @@
+{
+ "schema": "arche.pii_set2.public_result.v1",
+ "edition": "public: numbers that could reach a real person replaced",
+ "texts": "sha256:d334fc485b1a6f4347e8cac9f1db88064043b0e09fe990a6bc9abe534ddc671d",
+ "truth": "sha256:96ce80cb5e7f0ef529e4cbcf8711e4d83f016bdeb11808f50400f8bd1802b0f0",
+ "arche_source": "sha256:aa86e6d18b33d4c9997b9eb96482e08dd5216fd058fb2544d9bf7ed6da3da305",
+ "arms": {
+  "arche, rules only": {
+   "mask_items": 519,
+   "hidden": 0.8015,
+   "hidden_95": [
+    0.7608,
+    0.8389
+   ],
+   "partly": 29,
+   "leaked": 74,
+   "look_alikes": 416,
+   "false_alarms": 0.0481,
+   "false_alarms_95": [
+    0.0267,
+    0.0733
+   ],
+   "dead": [
+    17,
+    39
+   ],
+   "company_account": [
+    5,
+    8
+   ],
+   "stray_per_100_texts": 13.0,
+   "context": {
+    "left": 341,
+    "sensitive left": 89,
+    "hidden": 31,
+    "sensitive hidden": 12
+   },
+   "ms_per_text": 1,
+   "by_kind": {
+    "PII-1-DOB": {
+     "hidden": 16,
+     "leaked": 1
+    },
+    "PII-1-NAME": {
+     "hidden": 177,
+     "leaked": 29,
+     "partly": 19
+    },
+    "PII-1-PRAISE_NAME": {
+     "hidden": 1,
+     "partly": 1
+    },
+    "PII-2-BVN": {
+     "hidden": 4
+    },
+    "PII-2-DRIVERS_LICENCE": {
+     "leaked": 6
+    },
+    "PII-2-GHANA_CARD": {
+     "hidden": 5
+    },
+    "PII-2-HUDUMA": {
+     "leaked": 1
+    },
+    "PII-2-KRA_PIN": {
+     "hidden": 5
+    },
+    "PII-2-MRN": {
+     "leaked": 2,
+     "hidden": 3
+    },
+    "PII-2-NATIONAL_ID": {
+     "hidden": 16,
+     "leaked": 11
+    },
+    "PII-2-NHIF": {
+     "hidden": 3
+    },
+    "PII-2-NIN": {
+     "hidden": 4
+    },
+    "PII-2-PASSPORT": {
+     "leaked": 1,
+     "hidden": 4
+    },
+    "PII-2-PVC": {
+     "hidden": 2
+    },
+    "PII-2-RC": {
+     "hidden": 2
+    },
+    "PII-2-SSNIT": {
+     "hidden": 4
+    },
+    "PII-2-TAX_REFERENCE": {
+     "hidden": 5,
+     "leaked": 2
+    },
+    "PII-2-TIN": {
+     "hidden": 5
+    },
+    "PII-3-EMAIL": {
+     "hidden": 15
+    },
+    "PII-3-PHONE": {
+     "hidden": 87,
+     "leaked": 1
+    },
+    "PII-3-SOCIAL_HANDLE": {
+     "leaked": 2,
+     "hidden": 1,
+     "partly": 1
+    },
+    "PII-4-ADDRESS": {
+     "hidden": 15,
+     "leaked": 6,
+     "partly": 3
+    },
+    "PII-4-GPS_COORDINATES": {
+     "leaked": 1
+    },
+    "PII-4-LANDMARK_ANCHOR": {
+     "partly": 2,
+     "leaked": 1
+    },
+    "PII-5-BANK_ACCOUNT": {
+     "hidden": 7,
+     "leaked": 6
+    },
+    "PII-5-CARD": {
+     "hidden": 5
+    },
+    "PII-5-CRYPTO_WALLET": {
+     "hidden": 1
+    },
+    "PII-5-IBAN": {
+     "hidden": 1
+    },
+    "PII-8-COOKIE": {
+     "leaked": 1
+    },
+    "PII-8-DEVICE_ID": {
+     "hidden": 4,
+     "leaked": 1
+    },
+    "PII-8-IP_ADDRESS": {
+     "hidden": 4
+    },
+    "PII-8-LOGIN": {
+     "hidden": 4
+    },
+    "PII-8-PASSWORD": {
+     "hidden": 3,
+     "partly": 1
+    },
+    "PII-8-SESSION_TOKEN": {
+     "leaked": 1
+    },
+    "PII-8-VEHICLE_ID": {
+     "hidden": 13,
+     "partly": 1,
+     "leaked": 1
+    },
+    "not: PII-8-VEHICLE_ID": {
+     "left": 1
+    },
+    "not: amount": {
+     "left": 49
+    },
+    "not: company": {
+     "left": 31,
+     "masked": 3
+    },
+    "not: company_number": {
+     "left": 29
+    },
+    "not: company_vehicle": {
+     "left": 14,
+     "masked": 5
+    },
+    "not: date": {
+     "left": 39,
+     "masked": 1
+    },
+    "not: order_ref": {
+     "left": 21
+    },
+    "not: organisation": {
+     "left": 35,
+     "masked": 2
+    },
+    "not: other": {
+     "left": 39
+    },
+    "not: place": {
+     "left": 42,
+     "masked": 6
+    },
+    "not: product_code": {
+     "left": 18
+    },
+    "not: shared_contact": {
+     "left": 32,
+     "masked": 3
+    },
+    "not: time": {
+     "left": 46
+    },
+    "place": {
+     "partly": 1
+    }
+   }
+  },
+  "arche, rules + GLiNER2-PII": {
+   "mask_items": 519,
+   "hidden": 0.9249,
+   "hidden_95": [
+    0.8996,
+    0.9476
+   ],
+   "partly": 14,
+   "leaked": 25,
+   "look_alikes": 416,
+   "false_alarms": 0.0745,
+   "false_alarms_95": [
+    0.0466,
+    0.1064
+   ],
+   "dead": [
+    19,
+    39
+   ],
+   "company_account": [
+    6,
+    8
+   ],
+   "stray_per_100_texts": 15.0,
+   "context": {
+    "left": 329,
+    "sensitive left": 88,
+    "hidden": 43,
+    "sensitive hidden": 13
+   },
+   "ms_per_text": 129,
+   "by_kind": {
+    "PII-1-DOB": {
+     "hidden": 16,
+     "leaked": 1
+    },
+    "PII-1-NAME": {
+     "hidden": 209,
+     "partly": 5,
+     "leaked": 11
+    },
+    "PII-1-PRAISE_NAME": {
+     "hidden": 2
+    },
+    "PII-2-BVN": {
+     "hidden": 4
+    },
+    "PII-2-DRIVERS_LICENCE": {
+     "hidden": 6
+    },
+    "PII-2-GHANA_CARD": {
+     "hidden": 5
+    },
+    "PII-2-HUDUMA": {
+     "leaked": 1
+    },
+    "PII-2-KRA_PIN": {
+     "hidden": 5
+    },
+    "PII-2-MRN": {
+     "hidden": 5
+    },
+    "PII-2-NATIONAL_ID": {
+     "hidden": 25,
+     "leaked": 2
+    },
+    "PII-2-NHIF": {
+     "hidden": 3
+    },
+    "PII-2-NIN": {
+     "hidden": 4
+    },
+    "PII-2-PASSPORT": {
+     "hidden": 5
+    },
+    "PII-2-PVC": {
+     "hidden": 2
+    },
+    "PII-2-RC": {
+     "hidden": 2
+    },
+    "PII-2-SSNIT": {
+     "hidden": 4
+    },
+    "PII-2-TAX_REFERENCE": {
+     "hidden": 6,
+     "leaked": 1
+    },
+    "PII-2-TIN": {
+     "hidden": 5
+    },
+    "PII-3-EMAIL": {
+     "hidden": 15
+    },
+    "PII-3-PHONE": {
+     "hidden": 87,
+     "leaked": 1
+    },
+    "PII-3-SOCIAL_HANDLE": {
+     "hidden": 3,
+     "partly": 1
+    },
+    "PII-4-ADDRESS": {
+     "hidden": 17,
+     "leaked": 4,
+     "partly": 3
+    },
+    "PII-4-GPS_COORDINATES": {
+     "hidden": 1
+    },
+    "PII-4-LANDMARK_ANCHOR": {
+     "partly": 2,
+     "leaked": 1
+    },
+    "PII-5-BANK_ACCOUNT": {
+     "hidden": 12,
+     "leaked": 1
+    },
+    "PII-5-CARD": {
+     "hidden": 5
+    },
+    "PII-5-CRYPTO_WALLET": {
+     "hidden": 1
+    },
+    "PII-5-IBAN": {
+     "hidden": 1
+    },
+    "PII-8-COOKIE": {
+     "hidden": 1
+    },
+    "PII-8-DEVICE_ID": {
+     "hidden": 5
+    },
+    "PII-8-IP_ADDRESS": {
+     "hidden": 4
+    },
+    "PII-8-LOGIN": {
+     "hidden": 4
+    },
+    "PII-8-PASSWORD": {
+     "hidden": 3,
+     "partly": 1
+    },
+    "PII-8-SESSION_TOKEN": {
+     "leaked": 1
+    },
+    "PII-8-VEHICLE_ID": {
+     "hidden": 13,
+     "partly": 1,
+     "leaked": 1
+    },
+    "not: PII-8-VEHICLE_ID": {
+     "left": 1
+    },
+    "not: amount": {
+     "left": 49
+    },
+    "not: company": {
+     "left": 29,
+     "masked": 5
+    },
+    "not: company_number": {
+     "left": 25,
+     "masked": 4
+    },
+    "not: company_vehicle": {
+     "left": 14,
+     "masked": 5
+    },
+    "not: date": {
+     "left": 39,
+     "masked": 1
+    },
+    "not: order_ref": {
+     "left": 20,
+     "masked": 1
+    },
+    "not: organisation": {
+     "left": 34,
+     "masked": 3
+    },
+    "not: other": {
+     "left": 39
+    },
+    "not: place": {
+     "left": 41,
+     "masked": 7
+    },
+    "not: product_code": {
+     "left": 18
+    },
+    "not: shared_contact": {
+     "left": 31,
+     "masked": 4
+    },
+    "not: time": {
+     "left": 45,
+     "masked": 1
+    },
+    "place": {
+     "partly": 1
+    }
+   }
+  },
+  "arche + Qwen as judge": {
+   "mask_items": 519,
+   "hidden": 0.9403,
+   "hidden_95": [
+    0.9188,
+    0.9606
+   ],
+   "partly": 11,
+   "leaked": 20,
+   "look_alikes": 416,
+   "false_alarms": 0.0505,
+   "false_alarms_95": [
+    0.0309,
+    0.0729
+   ],
+   "dead": [
+    22,
+    39
+   ],
+   "company_account": [
+    1,
+    8
+   ],
+   "stray_per_100_texts": 34.5,
+   "context": {
+    "left": 309,
+    "sensitive left": 86,
+    "hidden": 63,
+    "sensitive hidden": 15
+   },
+   "ms_per_text": 133,
+   "by_kind": {
+    "PII-1-DOB": {
+     "hidden": 16,
+     "leaked": 1
+    },
+    "PII-1-NAME": {
+     "hidden": 217,
+     "partly": 4,
+     "leaked": 4
+    },
+    "PII-1-PRAISE_NAME": {
+     "hidden": 2
+    },
+    "PII-2-BVN": {
+     "hidden": 4
+    },
+    "PII-2-DRIVERS_LICENCE": {
+     "hidden": 6
+    },
+    "PII-2-GHANA_CARD": {
+     "hidden": 4,
+     "leaked": 1
+    },
+    "PII-2-HUDUMA": {
+     "leaked": 1
+    },
+    "PII-2-KRA_PIN": {
+     "hidden": 5
+    },
+    "PII-2-MRN": {
+     "hidden": 5
+    },
+    "PII-2-NATIONAL_ID": {
+     "hidden": 27
+    },
+    "PII-2-NHIF": {
+     "hidden": 3
+    },
+    "PII-2-NIN": {
+     "hidden": 4
+    },
+    "PII-2-PASSPORT": {
+     "hidden": 5
+    },
+    "PII-2-PVC": {
+     "hidden": 2
+    },
+    "PII-2-RC": {
+     "hidden": 2
+    },
+    "PII-2-SSNIT": {
+     "hidden": 4
+    },
+    "PII-2-TAX_REFERENCE": {
+     "hidden": 5,
+     "leaked": 2
+    },
+    "PII-2-TIN": {
+     "hidden": 5
+    },
+    "PII-3-EMAIL": {
+     "hidden": 15
+    },
+    "PII-3-PHONE": {
+     "hidden": 87,
+     "leaked": 1
+    },
+    "PII-3-SOCIAL_HANDLE": {
+     "hidden": 3,
+     "partly": 1
+    },
+    "PII-4-ADDRESS": {
+     "hidden": 18,
+     "leaked": 4,
+     "partly": 2
+    },
+    "PII-4-GPS_COORDINATES": {
+     "hidden": 1
+    },
+    "PII-4-LANDMARK_ANCHOR": {
+     "partly": 2,
+     "leaked": 1
+    },
+    "PII-5-BANK_ACCOUNT": {
+     "hidden": 11,
+     "leaked": 2
+    },
+    "PII-5-CARD": {
+     "hidden": 5
+    },
+    "PII-5-CRYPTO_WALLET": {
+     "hidden": 1
+    },
+    "PII-5-IBAN": {
+     "leaked": 1
+    },
+    "PII-8-COOKIE": {
+     "hidden": 1
+    },
+    "PII-8-DEVICE_ID": {
+     "hidden": 5
+    },
+    "PII-8-IP_ADDRESS": {
+     "hidden": 4
+    },
+    "PII-8-LOGIN": {
+     "hidden": 4
+    },
+    "PII-8-PASSWORD": {
+     "hidden": 4
+    },
+    "PII-8-SESSION_TOKEN": {
+     "hidden": 1
+    },
+    "PII-8-VEHICLE_ID": {
+     "hidden": 12,
+     "partly": 1,
+     "leaked": 2
+    },
+    "not: PII-8-VEHICLE_ID": {
+     "left": 1
+    },
+    "not: amount": {
+     "left": 48,
+     "masked": 1
+    },
+    "not: company": {
+     "left": 31,
+     "masked": 3
+    },
+    "not: company_number": {
+     "left": 27,
+     "masked": 2
+    },
+    "not: company_vehicle": {
+     "left": 17,
+     "masked": 2
+    },
+    "not: date": {
+     "left": 40
+    },
+    "not: order_ref": {
+     "left": 20,
+     "masked": 1
+    },
+    "not: organisation": {
+     "left": 35,
+     "masked": 2
+    },
+    "not: other": {
+     "left": 39
+    },
+    "not: place": {
+     "left": 42,
+     "masked": 6
+    },
+    "not: product_code": {
+     "left": 17,
+     "masked": 1
+    },
+    "not: shared_contact": {
+     "left": 33,
+     "masked": 2
+    },
+    "not: time": {
+     "left": 45,
+     "masked": 1
+    },
+    "place": {
+     "partly": 1
+    }
+   }
+  },
+  "Presidio": {
+   "mask_items": 519,
+   "hidden": 0.5819,
+   "hidden_95": [
+    0.5404,
+    0.625
+   ],
+   "partly": 37,
+   "leaked": 180,
+   "look_alikes": 416,
+   "false_alarms": 0.1947,
+   "false_alarms_95": [
+    0.1562,
+    0.2334
+   ],
+   "dead": [
+    14,
+    39
+   ],
+   "company_account": [
+    4,
+    8
+   ],
+   "stray_per_100_texts": 47.5,
+   "context": {
+    "left": 306,
+    "hidden": 66,
+    "sensitive left": 89,
+    "sensitive hidden": 12
+   },
+   "ms_per_text": 7,
+   "by_kind": {
+    "PII-1-DOB": {
+     "leaked": 14,
+     "hidden": 3
+    },
+    "PII-1-NAME": {
+     "leaked": 65,
+     "partly": 10,
+     "hidden": 150
+    },
+    "PII-1-PRAISE_NAME": {
+     "leaked": 1,
+     "hidden": 1
+    },
+    "PII-2-BVN": {
+     "leaked": 3,
+     "hidden": 1
+    },
+    "PII-2-DRIVERS_LICENCE": {
+     "leaked": 4,
+     "partly": 1,
+     "hidden": 1
+    },
+    "PII-2-GHANA_CARD": {
+     "hidden": 1,
+     "partly": 4
+    },
+    "PII-2-HUDUMA": {
+     "leaked": 1
+    },
+    "PII-2-KRA_PIN": {
+     "leaked": 5
+    },
+    "PII-2-MRN": {
+     "leaked": 2,
+     "hidden": 3
+    },
+    "PII-2-NATIONAL_ID": {
+     "leaked": 20,
+     "hidden": 7
+    },
+    "PII-2-NHIF": {
+     "leaked": 3
+    },
+    "PII-2-NIN": {
+     "leaked": 3,
+     "hidden": 1
+    },
+    "PII-2-PASSPORT": {
+     "leaked": 1,
+     "hidden": 4
+    },
+    "PII-2-PVC": {
+     "leaked": 2
+    },
+    "PII-2-RC": {
+     "leaked": 2
+    },
+    "PII-2-SSNIT": {
+     "leaked": 4
+    },
+    "PII-2-TAX_REFERENCE": {
+     "hidden": 7
+    },
+    "PII-2-TIN": {
+     "leaked": 5
+    },
+    "PII-3-EMAIL": {
+     "hidden": 11,
+     "leaked": 2,
+     "partly": 2
+    },
+    "PII-3-PHONE": {
+     "hidden": 82,
+     "leaked": 6
+    },
+    "PII-3-SOCIAL_HANDLE": {
+     "leaked": 2,
+     "partly": 1,
+     "hidden": 1
+    },
+    "PII-4-ADDRESS": {
+     "partly": 13,
+     "leaked": 9,
+     "hidden": 2
+    },
+    "PII-4-GPS_COORDINATES": {
+     "partly": 1
+    },
+    "PII-4-LANDMARK_ANCHOR": {
+     "partly": 3
+    },
+    "PII-5-BANK_ACCOUNT": {
+     "hidden": 10,
+     "leaked": 3
+    },
+    "PII-5-CARD": {
+     "hidden": 4,
+     "leaked": 1
+    },
+    "PII-5-CRYPTO_WALLET": {
+     "leaked": 1
+    },
+    "PII-5-IBAN": {
+     "hidden": 1
+    },
+    "PII-8-COOKIE": {
+     "leaked": 1
+    },
+    "PII-8-DEVICE_ID": {
+     "hidden": 5
+    },
+    "PII-8-IP_ADDRESS": {
+     "hidden": 4
+    },
+    "PII-8-LOGIN": {
+     "leaked": 4
+    },
+    "PII-8-PASSWORD": {
+     "hidden": 1,
+     "leaked": 3
+    },
+    "PII-8-SESSION_TOKEN": {
+     "hidden": 1
+    },
+    "PII-8-VEHICLE_ID": {
+     "leaked": 13,
+     "partly": 1,
+     "hidden": 1
+    },
+    "not: PII-8-VEHICLE_ID": {
+     "left": 1
+    },
+    "not: amount": {
+     "left": 46,
+     "masked": 3
+    },
+    "not: company": {
+     "left": 33,
+     "masked": 1
+    },
+    "not: company_number": {
+     "left": 23,
+     "masked": 6
+    },
+    "not: company_vehicle": {
+     "left": 18,
+     "masked": 1
+    },
+    "not: date": {
+     "left": 40
+    },
+    "not: order_ref": {
+     "left": 19,
+     "masked": 2
+    },
+    "not: organisation": {
+     "left": 30,
+     "masked": 7
+    },
+    "not: other": {
+     "left": 36,
+     "masked": 3
+    },
+    "not: place": {
+     "left": 14,
+     "masked": 34
+    },
+    "not: product_code": {
+     "left": 18
+    },
+    "not: shared_contact": {
+     "left": 18,
+     "masked": 17
+    },
+    "not: time": {
+     "left": 39,
+     "masked": 7
+    },
+    "place": {
+     "partly": 1
+    }
+   }
+  },
+  "Haiku 5.5 (reference)": {
+   "mask_items": 519,
+   "hidden": 0.9557,
+   "hidden_95": [
+    0.9365,
+    0.9737
+   ],
+   "partly": 6,
+   "leaked": 17,
+   "look_alikes": 416,
+   "false_alarms": 0.0264,
+   "false_alarms_95": [
+    0.0116,
+    0.0443
+   ],
+   "dead": [
+    2,
+    39
+   ],
+   "company_account": [
+    1,
+    8
+   ],
+   "stray_per_100_texts": 0.0,
+   "context": {
+    "left": 316,
+    "hidden": 56,
+    "sensitive hidden": 8,
+    "sensitive left": 93
+   },
+   "ms_per_text": 5413,
+   "by_kind": {
+    "PII-1-DOB": {
+     "hidden": 17
+    },
+    "PII-1-NAME": {
+     "hidden": 212,
+     "partly": 4,
+     "leaked": 9
+    },
+    "PII-1-PRAISE_NAME": {
+     "hidden": 2
+    },
+    "PII-2-BVN": {
+     "hidden": 4
+    },
+    "PII-2-DRIVERS_LICENCE": {
+     "hidden": 6
+    },
+    "PII-2-GHANA_CARD": {
+     "hidden": 5
+    },
+    "PII-2-HUDUMA": {
+     "hidden": 1
+    },
+    "PII-2-KRA_PIN": {
+     "hidden": 5
+    },
+    "PII-2-MRN": {
+     "hidden": 5
+    },
+    "PII-2-NATIONAL_ID": {
+     "hidden": 27
+    },
+    "PII-2-NHIF": {
+     "hidden": 3
+    },
+    "PII-2-NIN": {
+     "hidden": 4
+    },
+    "PII-2-PASSPORT": {
+     "hidden": 5
+    },
+    "PII-2-PVC": {
+     "hidden": 2
+    },
+    "PII-2-RC": {
+     "leaked": 2
+    },
+    "PII-2-SSNIT": {
+     "hidden": 4
+    },
+    "PII-2-TAX_REFERENCE": {
+     "hidden": 7
+    },
+    "PII-2-TIN": {
+     "hidden": 5
+    },
+    "PII-3-EMAIL": {
+     "hidden": 15
+    },
+    "PII-3-PHONE": {
+     "hidden": 87,
+     "leaked": 1
+    },
+    "PII-3-SOCIAL_HANDLE": {
+     "hidden": 4
+    },
+    "PII-4-ADDRESS": {
+     "hidden": 19,
+     "leaked": 3,
+     "partly": 2
+    },
+    "PII-4-GPS_COORDINATES": {
+     "hidden": 1
+    },
+    "PII-4-LANDMARK_ANCHOR": {
+     "hidden": 2,
+     "leaked": 1
+    },
+    "PII-5-BANK_ACCOUNT": {
+     "hidden": 13
+    },
+    "PII-5-CARD": {
+     "hidden": 5
+    },
+    "PII-5-CRYPTO_WALLET": {
+     "hidden": 1
+    },
+    "PII-5-IBAN": {
+     "hidden": 1
+    },
+    "PII-8-COOKIE": {
+     "hidden": 1
+    },
+    "PII-8-DEVICE_ID": {
+     "hidden": 5
+    },
+    "PII-8-IP_ADDRESS": {
+     "hidden": 4
+    },
+    "PII-8-LOGIN": {
+     "hidden": 4
+    },
+    "PII-8-PASSWORD": {
+     "hidden": 4
+    },
+    "PII-8-SESSION_TOKEN": {
+     "hidden": 1
+    },
+    "PII-8-VEHICLE_ID": {
+     "hidden": 14,
+     "leaked": 1
+    },
+    "not: PII-8-VEHICLE_ID": {
+     "masked": 1
+    },
+    "not: amount": {
+     "left": 49
+    },
+    "not: company": {
+     "left": 33,
+     "masked": 1
+    },
+    "not: company_number": {
+     "left": 29
+    },
+    "not: company_vehicle": {
+     "left": 15,
+     "masked": 4
+    },
+    "not: date": {
+     "left": 40
+    },
+    "not: order_ref": {
+     "left": 20,
+     "masked": 1
+    },
+    "not: organisation": {
+     "left": 37
+    },
+    "not: other": {
+     "left": 36,
+     "masked": 3
+    },
+    "not: place": {
+     "left": 48
+    },
+    "not: product_code": {
+     "left": 17,
+     "masked": 1
+    },
+    "not: shared_contact": {
+     "left": 35
+    },
+    "not: time": {
+     "left": 46
+    },
+    "place": {
+     "hidden": 1
+    }
+   }
+  }
+ }
+}

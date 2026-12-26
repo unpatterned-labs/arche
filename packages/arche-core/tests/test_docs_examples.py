@@ -85,7 +85,16 @@ def _published_pages() -> list[Path]:
     llms = DOCS / "llms.txt"
     if llms.is_file() and _BLOCK.search(llms.read_text(encoding="utf-8")):
         out.append(llms)
+    # The README is the first code anyone copies, on GitHub and on PyPI.
+    readme = REPO / "README.md"
+    if readme.is_file() and _BLOCK.search(readme.read_text(encoding="utf-8")):
+        out.append(readme)
     return out
+
+
+def _page_id(p: Path) -> str:
+    base = DOCS if p.is_relative_to(DOCS) else REPO
+    return str(p.relative_to(base)).replace("\\", "/")
 
 
 def _session(page: Path) -> tuple[str, int, int]:
@@ -108,7 +117,7 @@ PAGES = _published_pages()
 
 
 @pytest.mark.skipif(not PAGES, reason="docs-site not present in this checkout")
-@pytest.mark.parametrize("page", PAGES, ids=lambda p: str(p.relative_to(DOCS)).replace("\\", "/"))
+@pytest.mark.parametrize("page", PAGES, ids=_page_id)
 def test_published_python_examples_run(page: Path) -> None:
     source, count, skipped = _session(page)
     if not count:
@@ -129,7 +138,7 @@ def test_published_python_examples_run(page: Path) -> None:
     if proc.returncode != 0:
         tail = "\n".join(proc.stderr.strip().splitlines()[-12:])
         pytest.fail(
-            f"{page.relative_to(DOCS)}: {count} block(s) run as one session, "
+            f"{_page_id(page)}: {count} block(s) run as one session, "
             f"exited {proc.returncode}.\n"
             f"The '# --- page.md:N' comments in the traceback give the block.\n\n"
             f"{tail}\n\n"

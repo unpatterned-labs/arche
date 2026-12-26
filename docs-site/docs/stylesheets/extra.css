@@ -1140,3 +1140,28 @@ body,
     animation: none !important;
   }
 }
+
+/* The how-it-works figure on the home page: full width, on white, as drawn. */
+.arche-home .md-typeset img.figure {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  margin: 1.5rem 0 2.5rem;
+  background: #fff;
+  border: 1px solid var(--md-default-fg-color--lightest);
+}
+
+/* Printing the home page gives the one-pager: the story, the figure, the cards and the measurements, on one A4 sheet. */
+@media print {
+  @page { size: A4; margin: 8mm; }
+  body:has(.arche-home) { zoom: 0.42; }
+  .arche-home .term { display: none !important; }
+  body:has(.arche-home), body:has(.arche-home) .md-container, body:has(.arche-home) .md-main { min-height: 0 !important; height: auto !important; }
+  body:has(.arche-home) .md-header, body:has(.arche-home) .md-footer, body:has(.arche-home) .md-sidebar,
+  .arche-home .actions, .arche-home section.example, .arche-home section.docs-section,
+  .arche-home p.meta { display: none !important; }
+  .arche-home .md-content__inner { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .arche-home .md-typeset section { margin: 0.8rem 0 !important; padding: 0 !important; break-inside: avoid; }
+  .arche-home .md-typeset img.figure { margin: 0.8rem 0 !important; }
+}

@@ -1,0 +1,35 @@
+name: README quick start on a clean install
+
+# The README's examples, run with nothing but the arche-core wheel installed, as a new user has after
+# `pip install arche-core`. The main test job installs every extra, so it cannot see a missing one.
+
+on:
+  push:
+    branches: [main, "release/**"]
+    paths:
+      - "README.md"
+      - "packages/arche-core/**"
+      - ".github/scripts/readme_quickstart.py"
+      - ".github/workflows/arche-core-quickstart.yml"
+  pull_request:
+    paths:
+      - "README.md"
+      - "packages/arche-core/**"
+      - ".github/scripts/readme_quickstart.py"
+      - ".github/workflows/arche-core-quickstart.yml"
+
+jobs:
+  quickstart:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+      - name: Build the wheel
+        run: uv build --package arche-core --wheel --out-dir dist
+      - name: Install only the wheel, in a fresh environment
+        run: |
+          uv venv /tmp/fresh --python 3.12
+          uv pip install --python /tmp/fresh/bin/python dist/arche_core-*.whl
+      - name: Run the README examples and check their output
+        run: /tmp/fresh/bin/python .github/scripts/readme_quickstart.py
