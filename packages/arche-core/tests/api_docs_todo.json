@@ -23,10 +23,6 @@
   "parameters: raw, span, components, country_inferred, country_confidence, confidence, gers_id, placekey, lat_lon_estimate",
   "Examples"
  ],
- "arche.addr.AddressComponents": [
-  "parameters: plot, unit, street_number, street, anchor, anchor_type, neighborhood, area, city, region, country, postal_code",
-  "Examples"
- ],
  "arche.addr.DocumentAddressMention": [
   "parameters: role, text, span, cue, cue_span, cue_rule, cue_phrase, cue_form, confidence, evidence, address, jurisdiction, jurisdiction_confidence, pack",
   "Examples"

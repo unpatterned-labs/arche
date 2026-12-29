@@ -183,6 +183,7 @@ nav:
     - Places and roles: how-it-works/places.md
     - Time in text: how-it-works/time.md
     - Attested answers: how-it-works/attestation.md
+    - Linking sensitive records: how-it-works/linking-sensitive-records.md
   - Reference:
     - reference/index.md
     - Python API: reference/python-api.md
@@ -201,6 +202,7 @@ nav:
     - MCP tools: reference/mcp-tools.md
     - Extras: reference/extras.md
     - Benchmarks: reference/benchmarks.md
+    - arche and other tools: reference/compared.md
     - The artist ablation data: reference/artist-ablation-data.md
   - Writing:
     - writing/index.md
@@ -209,6 +211,7 @@ nav:
     - The number we could not reproduce: writing/the-number-we-could-not-reproduce.md
     - Similar is not the same: writing/similar-is-not-the-same.md
     - The join nobody sells: writing/the-join-nobody-sells.md
+    - One address, read side by side: writing/one-address-read-side-by-side.md
   - Contribute: contributing.md
 
 extra:

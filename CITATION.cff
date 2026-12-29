@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use arche in your work, please cite it as below."
+title: "arche: linking, protecting and explaining messy records"
+type: software
+authors:
+  - given-names: Dennis
+    family-names: Irorere
+    affiliation: Unpatterned Labs
+repository-code: "https://github.com/unpatterned-labs/arche"
+url: "https://unpatterned-labs.github.io/arche/"
+license: Apache-2.0
+version: 0.15.0
+date-released: 2026-12-18
+keywords:
+  - entity resolution
+  - record linkage
+  - de-identification
+  - personal data
+  - identity graph
+  - Africa

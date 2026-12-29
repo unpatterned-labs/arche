@@ -112,6 +112,7 @@ anchor_types:
     - store
     - plaza          # common in NG/GH commercial addresses
     - kiosk
+    - cinema
     - mercado        # market (Portuguese)
     - loja           # shop (Portuguese)
     - farmácia       # pharmacy (Portuguese)

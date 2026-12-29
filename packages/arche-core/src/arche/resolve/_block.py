@@ -24,11 +24,11 @@ Three OR-able strategies (union them — each catches what the others miss):
 * **H3 spatial** (:func:`candidate_pairs`): same cell or 1-ring adjacent at
   res 7 (~5 km² cells), plus a coarser ``safety_res`` ring so a true match
   whose field-captured coordinates sit kilometres apart is still compared.
-* **Rare-token** (:func:`token_candidate_pairs`): records sharing an
-  uncommon text token ("Karfi", a plot number) are compared regardless of
-  distance — the recall channel for GPS-discordant true matches and for
-  records with no coordinates at all. Common tokens ("clinic") are skipped
-  via a hard pair-budget cap, so cost stays bounded.
+* **Ranked words** (:func:`ranked_token_pairs`): records sharing an uncommon
+  word ("Karfi", a plot number), or two common ones together, are compared
+  regardless of distance — the recall channel for GPS-discordant true matches
+  and for records with no coordinates at all. Each left record keeps the
+  candidates sharing the rarest words, so cost stays bounded.
 * **Shared-id** (:func:`id_candidate_pairs`): exact normalised agreement on
   an identifier field always earns a comparison.
 
@@ -38,6 +38,7 @@ lat/lon or text works — Nigerian PHCs, UK postcodes, US hospitals alike.
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator
@@ -288,6 +289,128 @@ def token_candidate_pairs(
                 yield (i, j)
 
 
+#: A word (or a pair of common words) found in more records of the right list
+#: than this is too common to propose candidates by itself.
+TOKEN_CAP = 1000
+
+#: How many of the right list's records word blocking proposes for one left
+#: record. At 50 it found as many true pairs as the rule it replaced on
+#: DBLP-ACM, Febrl 4 and Abt-Buy; at 20 it lost 13 more of Abt-Buy's 1,097.
+BLOCK_KEEP = 50
+
+
+def ranked_token_pairs(
+    list_a: list[dict],
+    list_b: list[dict],
+    fields: Iterable[str],
+    *,
+    keep: int | None = BLOCK_KEEP,
+    token_cap: int = TOKEN_CAP,
+    agree_fields: Iterable[str] = (),
+) -> Iterator[tuple[int, int]]:
+    """Yield, for each left record, the right records whose words agree best.
+
+    Two things differ from :func:`token_candidate_pairs`:
+
+    * **A word is too common by its count in ``list_b`` alone.** There the
+      bound is ``count_a x count_b``, so the same record can find its match in
+      a small run and lose it in a large one. Here a left record's candidates
+      depend on that record and ``list_b``, never on its neighbours.
+    * **Only the best ``keep`` are proposed**, plus any tied with the last of
+      them. Candidates are ranked by how rare the shared words are, over how
+      rare all the words of the two records are (a weighted Jaccard, rarity
+      counted in ``list_b``). ``None`` keeps them all.
+
+    A candidate that also holds the same value in one of ``agree_fields`` (a
+    phone, an email, a date of birth) is proposed whatever its rank: among
+    hundreds of people with one name, that value is what finds the right one.
+
+    The rank only chooses who is compared. It never enters a score.
+    """
+    if keep is not None and keep < 1:
+        raise ValueError(f"keep must be a positive integer or None, got {keep!r}")
+    fields = tuple(fields)
+    agree_fields = tuple(agree_fields)
+
+    def words(rec: dict) -> list[str]:
+        out: set[str] = set()
+        for f in fields:
+            value = rec.get(f)
+            if value not in (None, ""):
+                out |= _norm_tokens(value)
+        return sorted(out)
+
+    def agreeable(rec: dict) -> list[str]:
+        return [_norm_id_value(rec[f]) if rec.get(f) not in (None, "") else ""
+                for f in agree_fields]
+
+    # Words as small integers: at millions of records the strings, not the
+    # records, are what fills memory. Numbered in sorted order per record, so
+    # every sum below adds in the same order on every run.
+    number: dict[str, int] = {}
+    right = [tuple(number.setdefault(t, len(number)) for t in words(r)) for r in list_b]
+    count = [0] * len(number)
+    for toks in right:
+        for t in toks:
+            count[t] += 1
+    left = [words(r) for r in list_a]
+    wanted = {number[t] for toks in left for t in toks if t in number}
+    common = {t for t in wanted if count[t] > token_cap}
+
+    def pairs_of(toks: Iterable[int]) -> list[tuple[int, int]]:
+        both = sorted(t for t in toks if t in common)
+        return [(x, y) for n, x in enumerate(both) for y in both[n + 1:]]
+
+    # Two common words together are often rare ("nicholas" + "jackson"). Only
+    # the pairs some left record holds are indexed, or a large list_b would
+    # cost far more memory than the records do.
+    known = [[number[t] for t in toks if t in number] for toks in left]
+    left_pairs = [pairs_of(toks) for toks in known]
+    wanted_pairs = {p for ps in left_pairs for p in ps}
+    index: dict[Any, list[int]] = {}
+    for j, toks in enumerate(right):
+        for t in toks:
+            if t in wanted and t not in common:
+                index.setdefault(t, []).append(j)
+        if wanted_pairs:
+            for p in pairs_of(toks):
+                if p in wanted_pairs:
+                    index.setdefault(p, []).append(j)
+
+    total = len(right)
+    rarity = [math.log((total + 1) / n) for n in count]
+    unseen = math.log(total + 1)
+    weight: dict[int, float] = {}
+    for i, toks in enumerate(known):
+        found: set[int] = set()
+        for key in (*toks, *left_pairs[i]):
+            js = index.get(key, ())
+            if len(js) <= token_cap:
+                found.update(js)
+        if keep is None or len(found) <= keep:
+            for j in sorted(found):
+                yield (i, j)
+            continue
+        mine = set(toks)
+        own = sum(rarity[t] for t in toks) + unseen * (len(left[i]) - len(toks))
+        ranked: list[tuple[float, int]] = []
+        for j in found:
+            theirs = right[j]
+            if j not in weight:
+                weight[j] = sum([rarity[t] for t in theirs])
+            shared = sum([rarity[t] for t in theirs if t in mine])
+            # Rounded so that two candidates holding the same words tie even
+            # when their sums were added in a different order.
+            ranked.append((round(shared / (own + weight[j] - shared), 9), j))
+        ranked.sort(key=lambda r: (-r[0], r[1]))
+        last = ranked[keep - 1][0]
+        values = agreeable(list_a[i])
+        for score, j in ranked:
+            if score >= last or (any(values) and any(
+                    v and v == w for v, w in zip(values, agreeable(list_b[j]), strict=True))):
+                yield (i, j)
+
+
 def _norm_id_value(value: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", str(value).lower())
 
@@ -331,9 +454,15 @@ def union_candidate_pairs(
     id_fields: Iterable[str] = (),
     res: int = 7,
     safety_res: int | None = 6,
-    pair_cap: int = 1000,
+    keep: int | None = BLOCK_KEEP,
+    agree_fields: Iterable[str] = (),
 ) -> tuple[list[tuple[int, int]], dict[str, int]]:
-    """OR of the three blocking keys, deduped: H3 ∪ rare-token ∪ shared-id.
+    """OR of the three blocking keys, deduped: H3 ∪ ranked words ∪ shared-id.
+
+    ``keep`` and ``agree_fields`` go to :func:`ranked_token_pairs`. A list
+    joined to itself gets every word pair in both directions: ``keep`` cuts per
+    left record, and a caller that reads each pair once (``dedupe``) must not
+    depend on which of the two records was asked.
 
     Returns ``(pairs, info)`` where ``info`` reports how many *new* pairs each
     strategy contributed (in application order: h3, token, id) plus the
@@ -357,9 +486,12 @@ def union_candidate_pairs(
     ))
     text_fields = tuple(text_fields)
     id_fields = tuple(id_fields)
-    n_token = _absorb(token_candidate_pairs(
-        list_a, list_b, text_fields, pair_cap=pair_cap,
-    )) if text_fields else 0
+    words = list(ranked_token_pairs(
+        list_a, list_b, text_fields, keep=keep, agree_fields=agree_fields,
+    )) if text_fields else []
+    if words and keep is not None and (list_a is list_b or list_a == list_b):
+        words += [(j, i) for i, j in words]
+    n_token = _absorb(iter(words))
     n_id = _absorb(id_candidate_pairs(list_a, list_b, id_fields)) if id_fields else 0
 
     info = {

@@ -46,6 +46,7 @@ import warnings
 from functools import lru_cache
 from typing import Any
 
+from arche.resolve._block import BLOCK_KEEP
 from arche.resolve._block import blocking_recall as _blocking_recall
 from arche.resolve._block import candidate_pairs as _h3_candidate_pairs
 from arche.resolve._block import union_candidate_pairs as _union_candidate_pairs
@@ -975,6 +976,8 @@ def reconcile(
     initials: bool = False,
     initials_cap: int = 20,
     aliases: Any = None,
+    block_keep: int | None = BLOCK_KEEP,
+    min_gap: float = 0.0,
 ) -> dict[str, Any]:
     """Reconcile two record lists into scored, decisioned match candidates.
 
@@ -1027,7 +1030,7 @@ def reconcile(
         building one.
     block:
         ``"union"`` (default) ORs three candidate keys — H3 spatial (res 7 +
-        a res-6 safety ring), rare-token on the text-comparator fields, and
+        a res-6 safety ring), shared words on the text-comparator fields, and
         shared-id — so a true match whose coordinates disagree by kilometres,
         or that has no coordinates at all, still reaches the comparators.
         ``"h3"`` is spatial-only (the pre-v0.3 behaviour; coordless records
@@ -1099,19 +1102,42 @@ def reconcile(
         not propose them, scored as if the names were the same, marked
         ``alias``, and held at ``review`` unless a field other than the name
         agrees at 0.9 or better, as for ``initials``. The index's pin is pinned.
+    block_keep:
+        How many candidates ``block="union"`` takes from shared words for each
+        left record: those sharing the rarest words, plus any tied with the
+        last, plus any that also hold the same phone, email or date. Location
+        and shared ids add theirs on top. ``None`` takes every record sharing a
+        word that is not too common, which is slower and finds a little more.
+        Which words are too common depends on ``list_b`` alone, so a record's
+        candidates do not change with the other records in ``list_a``.
+    min_gap:
+        Hold a ``match`` at ``review`` unless it scores at least this much
+        above the left record's next best candidate; the edge then carries
+        ``runner_up_gap``. A left record that fits two right records about
+        equally well has not been identified, however high both score. Off at
+        0.0; pinned when on. Remove duplicates from ``list_b`` first, or a
+        record's own duplicate will hold it.
 
     Returns
     -------
     dict
         ``{"matches": [{"a_id", "b_id", "score", "decision", "evidence",
         "distinctive_max", "decision_id"}], "count": int, "pins": {...},
+        "runner_up": [{"a_id", "best", "next", "gap"}],
         "blocking": {"candidate_pairs": int, "reduction_ratio": float,
         "strategies": {...}, "recall": float?, "missed": [(a_id, b_id)]?}}``
         — ids and numeric evidence only, never raw PII. ``matches`` is sorted by descending score.
         ``decision_id`` is a content hash over the edge and the pins:
         recompute it to verify nothing changed; sign it with
-        :func:`sign_edges`.
+        :func:`sign_edges`. ``runner_up`` has one row for each left record
+        with an edge: its best score, the next best among everything compared
+        (kept or not), and the gap; ``next`` and ``gap`` are ``None`` when only
+        one candidate was compared.
     """
+    if block_keep is not None and not (isinstance(block_keep, int) and block_keep > 0):
+        raise ValueError(f"block_keep must be a positive integer or None, got {block_keep!r}")
+    if not 0.0 <= min_gap <= 1.0:
+        raise ValueError(f"min_gap must be in [0.0, 1.0], got {min_gap!r}")
     if isinstance(tf, str):
         # "default" keeps its historical meaning (the person table); any other
         # string names a shipped domain ("artist", ...) — unknown domains raise
@@ -1217,6 +1243,11 @@ def reconcile(
             id_fields=tuple(dict.fromkeys(
                 spec["field"] for spec in comparators
                 if spec.get("kind") == "id" and "field" in spec
+            )),
+            keep=block_keep,
+            agree_fields=tuple(dict.fromkeys(
+                spec["field"] for spec in comparators
+                if spec.get("kind") in ("phone", "email", "date") and "field" in spec
             )),
         )
         coordless = strategy_info["coordless_a"] + strategy_info["coordless_b"]
@@ -1346,6 +1377,14 @@ def reconcile(
             f'unique_match must be True, False or "name_only", got {unique_match!r}')
     if unique_match:
         pins["unique_match"] = unique_match
+    if min_gap:
+        pins["min_gap"] = min_gap
+    # Who was compared changes no pair's own score, so it is pinned only where
+    # a decision reads the other candidates, or where the caller chose it. Runs
+    # that did neither keep the decision ids they had.
+    if block == "union" and candidate_pairs is None and (
+            rerank or unique_match or min_gap or block_keep != BLOCK_KEEP):
+        pins["candidates"] = {"rule": "ranked_words@1", "keep": block_keep}
     if tuple(distinctive_kinds) != _DISTINCTIVE_KINDS:
         pins["distinctive_kinds"] = sorted(distinctive_kinds)
     if code_tf:
@@ -1384,8 +1423,10 @@ def reconcile(
 
     # --- score + band -----------------------------------------------------
     matches: list[dict[str, Any]] = []
+    place_of_edge: list[tuple[int, int]] = []
     name_only: list[dict[str, Any]] = []
     floor = threshold - review_margin
+    scores_of_a: dict[int, list[tuple[float, int]]] = {}
     for i, j in pairs:
         ra, rb = list_a[i], list_b[j]
         initials_hit = initials_of_pair.get((i, j))
@@ -1423,6 +1464,10 @@ def reconcile(
         # reader of the receipt cannot tell which side of the line it fell.
         score = round(score, 4)
         distinctive_max = round(distinctive_max, 3)
+        top = scores_of_a.setdefault(i, [])
+        top.append((score, j))
+        if len(top) > 2:
+            top.remove(min(top))
         if score < floor:
             continue
         decision = "match" if score >= threshold else "review"
@@ -1457,10 +1502,20 @@ def reconcile(
                     ra, rb, comparators, tf, code_tf, floor=0.9):
                 edge["decision"] = "review"
         matches.append(edge)
+        place_of_edge.append((i, j))
         if (unique_match == "name_only" and edge["decision"] == "match"
                 and _rests_on_name(ra, rb, comparators, tf, code_tf)):
             name_only.append(edge)
 
+    if min_gap:
+        for edge, (i, j) in zip(matches, place_of_edge, strict=True):
+            others = [s for s, k in scores_of_a[i] if k != j]
+            if edge["decision"] != "match" or not others:
+                continue
+            gap = round(edge["score"] - max(others), 4)
+            if gap < min_gap:
+                edge["decision"] = "review"
+                edge["runner_up_gap"] = gap
     if unique_match == "name_only":
         hold_ambiguous([m for m in matches if m["decision"] == "match"], only=name_only)
     elif unique_match:
@@ -1471,6 +1526,15 @@ def reconcile(
     # the id covers the decision the edge finally carries.
     for edge in matches:
         edge["decision_id"] = edge_decision_id(edge, pins)
+
+    runner_up: list[dict[str, Any]] = []
+    for i in sorted({i for i, _ in place_of_edge}):
+        best, *rest = sorted((s for s, _ in scores_of_a[i]), reverse=True)
+        runner_up.append({
+            "a_id": list_a[i].get(id_field, i), "best": best,
+            "next": rest[0] if rest else None,
+            "gap": round(best - rest[0], 4) if rest else None,
+        })
 
     matches.sort(key=lambda m: m["score"], reverse=True)
     blocking: dict[str, Any] = {
@@ -1495,6 +1559,7 @@ def reconcile(
         "pins": pins,
         "runtime": runtime_record(),
         "blocking": blocking,
+        "runner_up": runner_up,
     }
 
 

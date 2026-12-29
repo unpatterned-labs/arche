@@ -58,13 +58,57 @@ from arche.addr import places as _places
 
 @dataclass
 class AddressComponents:
-    """Per-component breakdown of a parsed address."""
+    """The parts of a parsed address. A part the text does not give is ``None``.
+
+    Parameters
+    ----------
+    plot
+        A plot, block or unit as written: ``"Plot 14"``, ``"Unit 5B"``.
+    unit
+        A floor, room, flat or shop inside the building: ``"5th Floor"``.
+    street_number
+        The house number alone: ``"7B"``.
+    street
+        The road: ``"Allen Avenue"``.
+    anchor
+        The first landmark, with its direction word: ``"behind Sample Bank"``.
+    anchor_type
+        ``"commercial"``, ``"religious"``, ``"infrastructure"`` or ``"other"``,
+        for ``anchor``.
+    neighborhood
+        The suburb or quarter: ``"Ikeja"``.
+    area
+        A broader area within the city.
+    city
+        The town or city: ``"Lagos"``.
+    region
+        The state or province.
+    country
+        ISO 3166-1 alpha-2 code, inferred from the other parts.
+    postal_code
+        The postcode, as text.
+    po_box
+        A post box: ``"P.O. Box 1234"``, ``"PMB 12"``. Where post goes, not a door.
+    more_anchors
+        The landmarks after the first, in the order written.
+
+    Examples
+    --------
+    >>> from arche.addr import parse_address
+    >>> c = parse_address("12 Ajala Road, off Unity Road, behind Sample Bank, Kano").components
+    >>> c.anchor
+    'off Unity Road'
+    >>> c.anchors
+    ('off Unity Road', 'behind Sample Bank')
+    >>> parse_address("P.O. Box 55, Kumasi").components.po_box
+    'P.O. Box 55'
+    """
 
     plot: str | None = None                # e.g., "Plot 14", "7B"
     unit: str | None = None                # "5th Floor", "Room 6", "Shop 12"
     street_number: str | None = None       # the bare number portion
     street: str | None = None              # "Allen Avenue", "Long Street"
-    anchor: str | None = None              # landmark reference
+    anchor: str | None = None              # landmark reference (the first, if several)
     anchor_type: str | None = None         # commercial | religious | infrastructure
     neighborhood: str | None = None        # "Ikeja", "Sandton"
     area: str | None = None                # broader area within a city
@@ -72,6 +116,13 @@ class AddressComponents:
     region: str | None = None              # state / province
     country: str | None = None             # ISO-3166-1 alpha-2
     postal_code: str | None = None         # 4-digit (ZA), 6-digit (NG), etc.
+    po_box: str | None = None              # "P.O. Box 1234", "PMB 12": where post goes, not a door
+    more_anchors: tuple[str, ...] = ()     # the landmarks after the first, as written
+
+    @property
+    def anchors(self) -> tuple[str, ...]:
+        """Every landmark the address names, first to last."""
+        return ((self.anchor,) if self.anchor else ()) + self.more_anchors
 
 
 @dataclass
@@ -261,6 +312,14 @@ _ANCHOR_RE = (
     r"\b(?:" + "|".join(re.escape(p) for p in _ANCHOR_PREPOSITIONS) + r")\s+"
     r"(?:(?:" + "|".join(re.escape(a) for a in _ANCHOR_ARTICLES) + r")\s+)?"
     + _ANCHOR_LANDMARK_RE +
+    # With a capital ("Behind Obodo Mosque", and every address typed in capitals)
+    # only before a kind of landmark: "Off Unity Road" is as often the road the
+    # place is on, and "After" and "Before" open sentences.
+    r"|\b(?=[A-Z])(?i:" + "|".join(re.escape(p) for p in _ANCHOR_PREPOSITIONS
+                                   if p not in ("after", "before", "off")) + r")\s+"
+    r"(?:(?i:" + "|".join(re.escape(a) for a in _ANCHOR_ARTICLES) + r")\s+)?"
+    r"(?:[A-Z][\w'\-]*\s+){0,4}?(?i:" + _ANCHOR_NOUN_RE + r")\b"
+    r"(?!\s+(?i:" + "|".join(_STREET_SUFFIXES) + r")\b)"        # not "Along Hospital Road"
     r")"
 )
 
@@ -358,19 +417,31 @@ _NUMBERED_LINE_RE = re.compile(
 _NUMBERED_NEXT_RE = re.compile(r"\s*,\s*" + _NUMBER_RE.replace("(?P<number>", "(?:")
                                + r"\s+" + _STREET_NAME_RE.replace("(?P<street>", "(?:"))
 
-# A "Box NNN" pattern that doesn't require a street suffix.
+# A post box, with its number: "P.O. Box 1234", Ghana's "P.O. Box CT 1234",
+# Nigeria's "PMB 12", South Africa's "Private Bag X9". Kenya writes the postcode
+# after a dash: "P.O. Box 991-00100". A bare "Box" takes digits only, and not
+# the end of a word ("inbox 5").
+_BOX_NUMBER_RE = (
+    r"(?<![A-Za-z])(?P<box>(?:P\.?\s*O\.?\s*Box|Post\s+Office\s+Box|P\.?\s*M\.?\s*B\b\.?"
+    r"|Private\s+(?:Mail\s+)?Bag)\s*(?:No\.?\s*)?(?:[A-Z]{1,3}\s?)?\d+|(?<![A-Za-z])Box\s+\d+)"
+    r"(?:\s?[-–]\s?(?P<code>\d{5})(?!\d))?")
+# A box address that doesn't require a street suffix.
 _BOX_RE = re.compile(
-    r"(?P<plot>(?:P\.?\s*O\.?\s*Box|Box)\s+\d+)"
-    r"(?P<tail>(?:\s*,\s*[\w'\-\s]+){0,6})",
+    _BOX_NUMBER_RE + r"(?P<tail>(?:\s*,\s*[\w'\-\s]+){0,6})",
     re.IGNORECASE,
 )
 
 # A landmark-only address: an anchor ("behind the Total filling station")
 # followed by an optional locality tail. No street suffix, no postcode, no
 # registry — the informal-address case that dominates in much of Africa.
+# Landmarks one after another, or between the places, are one address: "behind
+# the Total filling station, opposite the central mosque, Madina".
 _LANDMARK_RE = re.compile(
-    _ANCHOR_RE + r"(?P<tail>(?:\s*,\s*" + _TAIL_SEGMENT + r"){0,4})",
+    _ANCHOR_RE + r"(?P<tail>(?:\s*,\s*(?:" + _ANCHOR_RE.replace("(?P<anchor>", "(?:")
+    + r"|" + _TAIL_SEGMENT + r")){0,6})",
 )
+_ANCHOR_PART_RE = re.compile(_ANCHOR_RE)
+_COMMA_RE = re.compile(r"\s*,\s*")
 
 
 # ---------------------------------------------------------------------------
@@ -426,7 +497,8 @@ _NOT_A_PLACE_RE = re.compile(
     + r"|building|plaza|complex|centre|center|tower|round\s*about|bypass|expressway"
     r"|b/stop|bus\s*stop|stop|stage|garage)\b")
 _LEADING_COUNT_RE = re.compile(r"^\s*\d{1,2}\)\.?\s*")
-_BOX_PART_RE = re.compile(r"(?i)^(?:p\.?\s*o\.?\s*box|box|p\.?\s*m\.?\s*b)\b")
+_BOX_PART_RE = re.compile(
+    r"(?i)^(?:p\.?\s*o\.?\s*box|post\s+office\s+box|box|p\.?\s*m\.?\s*b|private\s+(?:mail\s+)?bag)\b")
 
 
 # Words that only qualify a place ("New Legon", "Old Cairo", "Nairobi West");
@@ -523,8 +595,9 @@ def parse_locality(text: str) -> AddressComponents | None:
     rest = _UNIT_RE.sub(" ", text) if unit else text
     rest, code, state = _closing_code(rest)
     parts: list[str] = []
-    anchor: str | None = None
+    anchors: list[str] = []
     street: str | None = None
+    box: str | None = None
     for raw in re.split(r"[,;\n]|\s-\s|(?<=\w)-\s", _LEADING_COUNT_RE.sub("", rest)):
         part = raw.strip(" .")
         if not part:
@@ -543,20 +616,25 @@ def parse_locality(text: str) -> AddressComponents | None:
                     and re.search(r"(?i)\b" + _STREET_SUFFIX_RE, along.group("road"))):
                 street = along.group("road")
             else:
-                anchor = anchor or phrase
+                anchors.append(phrase)
             part = part[:m_start].strip(" .")
+        if box is None and _BOX_PART_RE.match(part):
+            found = _BOX_IN_PART_RE.match(part)
+            box = _clean(found.group("box")) if found else None
         if (not part or part[0].isdigit() or _NUMBER_WORD_RE.match(part)
                 or _BOX_PART_RE.match(part)
                 or (_NOT_A_PLACE_RE.search(part) and not _AREA_END_RE.match(part))):
             continue
         parts.append(part)
+    anchor, more = _first_and_rest(anchors)
     if not parts:
         if street is None:
             return None
-        return AddressComponents(street=street, anchor=anchor, unit=unit,
+        return AddressComponents(street=street, anchor=anchor, more_anchors=more, unit=unit,
+                                 po_box=box,
                                  anchor_type=_classify_anchor(anchor) if anchor else None)
-    components = AddressComponents(street=street, anchor=anchor, unit=unit,
-                                   postal_code=code, region=state)
+    components = AddressComponents(street=street, anchor=anchor, more_anchors=more, unit=unit,
+                                   po_box=box, postal_code=code, region=state)
     if code is None and len(parts) >= 2 and _looks_like_postal_code(parts[-1]):
         components.postal_code = parts.pop()
     if len(parts) >= 2 and _REGION_PART_RE.search(parts[-1]):
@@ -573,6 +651,15 @@ def parse_locality(text: str) -> AddressComponents | None:
     if components.anchor:
         components.anchor_type = _classify_anchor(components.anchor)
     return components
+
+
+def _first_and_rest(anchors: list[str]) -> tuple[str | None, tuple[str, ...]]:
+    """The first landmark, and the others without repeats."""
+    first: dict[str, str] = {}
+    for a in anchors:
+        first.setdefault(a.casefold(), a)
+    kept = list(first.values())
+    return (kept[0], tuple(kept[1:])) if kept else (None, ())
 
 
 def normalize_landmark(text: str) -> str:
@@ -608,7 +695,7 @@ def parse_address(text: str) -> Address | None:
 
 
 # The fields read from the text, as opposed to inferred (country, anchor_type).
-_TEXT_FIELDS = ("plot", "unit", "street_number", "street", "anchor", "neighborhood",
+_TEXT_FIELDS = ("plot", "po_box", "unit", "street_number", "street", "anchor", "neighborhood",
                 "area", "city", "region", "postal_code")
 
 
@@ -665,6 +752,11 @@ def _restore_case(addr: Address, cased: str, text: str) -> None:
             i = cased.find(value, start)
             if i >= 0:
                 setattr(addr.components, name, text[i:i + len(value)])
+    more = []
+    for value in addr.components.more_anchors:
+        i = cased.find(value, start)
+        more.append(text[i:i + len(value)] if i >= 0 else value)
+    addr.components.more_anchors = tuple(more)
 
 
 def parse_addresses(text: str) -> list[Address]:
@@ -689,19 +781,33 @@ def _parse_addresses(text: str) -> list[Address]:
     # 1) Run the headline street-suffix regex. A street with no number that a
     #    numbered one follows is a building's name ("Idas Court, 4-6 Princes
     #    Road"): read on from after it.
-    pos = 0
+    pos = street_end = 0
     while (m := _ADDRESS_RE.search(text, pos)) is not None:
         if not (m.group("number") or m.group("plot")) \
                 and _NUMBERED_NEXT_RE.match(text, m.end("street")):
             pos = m.end("street")
             continue
-        addr = _build_address_from_match(m, text)
+        addr = _build_address_from_match(m, text, street_end)
+        street_end = m.end("street")
         if addr is not None:
             candidates.append((addr.span, addr))
         pos = max(m.end(), pos + 1)
 
     # 2) Run the Box-pattern regex
+    streets = {a.span[0]: i for i, (_, a) in enumerate(candidates)
+               if a.components.street_number}
     for m in _BOX_RE.finditer(text):
+        # "P.O. Box 55, 12 Ajala Road, Ikeja": one address, the street's, with a box.
+        comma = _COMMA_RE.match(text, m.start("tail"))
+        at = streets.get(comma.end()) if comma else None
+        if at is not None:
+            lead = candidates[at][1]
+            lead.components.po_box = lead.components.po_box or _clean(m.group("box"))
+            lead.components.postal_code = lead.components.postal_code or m.group("code")
+            lead.span = (m.start(), lead.span[1])
+            lead.raw = text[lead.span[0]:lead.span[1]].strip()
+            candidates[at] = (lead.span, lead)
+            continue
         addr = _build_box_address_from_match(m, text)
         if addr is not None:
             candidates.append((addr.span, addr))
@@ -748,8 +854,11 @@ def _parse_addresses(text: str) -> list[Address]:
 # Internal: build Address from a regex match
 # ---------------------------------------------------------------------------
 
-def _build_address_from_match(m: re.Match[str], full_text: str) -> Address | None:
-    """Convert a regex match into a structured Address record."""
+def _build_address_from_match(
+    m: re.Match[str], full_text: str, after: int = 0,
+) -> Address | None:
+    """Convert a regex match into a structured Address record. ``after`` is where
+    the street before this one ends: a landmark before it is that street's."""
     raw = m.group(0).strip()
     span = (m.start(), m.end())
 
@@ -774,11 +883,13 @@ def _build_address_from_match(m: re.Match[str], full_text: str) -> Address | Non
     tail_start = m.end("street")
     # A number after the street, as South Africa and much of Europe write it:
     # "Meyer Street 7, Newlands". Only where none came before it.
-    after = re.match(r"\s+(?P<n>\d{1,4}[A-Za-z]?)(?=\s*,)", full_text[tail_start:tail_start + 12])
-    if after is not None and components.street_number is None and components.plot is None:
-        components.street_number = after.group("n")
-        tail_start += after.end()
-    tail, tail_anchor, code, state = _tail_after(full_text, tail_start)
+    trailing = re.match(r"\s+(?P<n>\d{1,4}[A-Za-z]?)(?=\s*,)",
+                        full_text[tail_start:tail_start + 12])
+    if trailing is not None and components.street_number is None and components.plot is None:
+        components.street_number = trailing.group("n")
+        tail_start += trailing.end()
+    tail, tail_anchors, code, state, box, box_code = _tail_after(full_text, tail_start)
+    components.po_box = box
     _parse_tail(tail, components)
     if code is not None:
         components.postal_code = code
@@ -790,21 +901,21 @@ def _build_address_from_match(m: re.Match[str], full_text: str) -> Address | Non
             components.city, components.region = parts[-1], None
             components.neighborhood = parts[0]
             components.area = ", ".join(parts[1:-1]) or None
+    if components.postal_code is None:
+        components.postal_code = box_code
     if state is not None:
         components.region = state       # "King County, WA": the state, not the county
 
     # Look for a landmark anchor in the text near the address span
-    anchor_match = _find_anchor_near(full_text, span)
-    if anchor_match is not None:
-        components.anchor, components.anchor_type = anchor_match
+    near = _find_anchors_near(full_text, span, after)
+    components.anchor, components.more_anchors = _first_and_rest(near + tail_anchors)
+    if components.anchor is not None:
+        components.anchor_type = _classify_anchor(components.anchor)
+    if near:
         # Extend the span to include the anchor if it's adjacent
-        start = min(span[0], _find_anchor_start(full_text, span))
+        start = min(span[0], _find_anchor_start(full_text, span, after))
         span = (start, span[1])
         raw = full_text[start:span[1]].strip()
-
-    if components.anchor is None and tail_anchor is not None:
-        components.anchor = tail_anchor
-        components.anchor_type = _classify_anchor(tail_anchor)
 
     country, country_conf = _infer_country(components, full_text)
     components.country = country
@@ -979,19 +1090,19 @@ _TAIL_SEGMENT_RE = re.compile(
 _STOP_END_RE = re.compile(r"(?i)\b(?:bus[\s-]?stop|b/stop|junction|round\s*about)\.?$")
 _AREA_END_RE = re.compile(
     r"(?i)^\S+(?:\s+\S+){0,3}\s+(?:estate|layout|quarters|village|extension|area)\.?$")
-_BOX_IN_PART_RE = re.compile(r"(?i)\b(?:p\.?\s*o\.?\s*)?box\s*\d|\bp\.?\s*m\.?\s*b\.?\s*\d")
+_BOX_IN_PART_RE = re.compile(_BOX_NUMBER_RE, re.IGNORECASE)
 
 
 def _tail_after(
     text: str, start: int,
-) -> tuple[str, str | None, str | None, str | None]:
-    """The places after a street, the first landmark between them, and the
-    postcode and US state that close the line.
+) -> tuple[str, list[str], str | None, str | None, str | None, str | None]:
+    """The places after a street, the landmarks between them, the postcode and
+    US state that close the line, and a P.O. box with the postcode written on it.
 
     Reads the comma-separated parts from ``start`` to the end of the line. A
     part that begins with a landmark word ("OFF OBODO/KANYIRI ROAD", "By
     Ajala Bus Stop", "Near Obodo Cinema") or names a second road is a landmark;
-    a P.O. box or PMB part, or a unit, is passed over. The places are the
+    a P.O. box or PMB part is kept apart, and a unit is passed over. The places are the
     parts after those, each read as a tail segment; reading stops at the first
     part that is not one, so a sentence after an address ("..., Ikeja and then
     Lagos") gives "Ikeja", as the segment pattern alone did.
@@ -1001,7 +1112,24 @@ def _tail_after(
     rest, code, state = _closing_code(text[start:min(stop, start + _MAX_REST + 1)])
     chunks = rest[:_MAX_REST].split(",")
     places: list[str] = []
-    anchor: str | None = None
+    anchors: list[str] = []
+    box: str | None = None
+    box_code: str | None = None
+
+    def take_box(part: str) -> bool:
+        """Set a P.O. box part aside, keeping a town written after it
+        ("P.O. Box 991-00100 Nairobi")."""
+        nonlocal box, box_code
+        m = _BOX_IN_PART_RE.search(part)
+        if m is None:
+            return False
+        if box is None:
+            box, box_code = _clean(m.group("box")), m.group("code")
+        town = part[m.end():].strip(" .-")
+        if town and _TAIL_SEGMENT_RE.fullmatch(town) and _places.town_rank(town) >= 3:
+            places.append(town)
+        return True
+
     # Straight after the street, before any comma: a town only if the place
     # list knows it ("22 Ajala Road Ibadan"), or a postcode closes the line;
     # anything else ends the tail.
@@ -1016,9 +1144,11 @@ def _tail_after(
         lead = re.match(r"(?P<pc>" + _GB_POSTCODE + r")\s+(?P<rest>.+)$", first)
         if lead is not None and normalise_gb_postcode(lead.group("pc")):
             code, first = normalise_gb_postcode(lead.group("pc")), lead.group("rest")
-    if first and (_LANDMARK_START_RE.match(first) or _LANDMARK_WORD_RE.match(first)):
+    if first and _BOX_IN_PART_RE.match(first):
+        take_box(first)
+    elif first and (_LANDMARK_START_RE.match(first) or _LANDMARK_WORD_RE.match(first)):
         landmark, town = _town_at_end(first)
-        anchor = _clean(landmark)
+        anchors.append(_clean(landmark) or landmark)
         if town:
             places.append(town)
     elif first:
@@ -1029,7 +1159,7 @@ def _tail_after(
         elif code is not None and len(first.split()) <= 6 and not re.search(r"\d", first):
             places += _town_suffix(first) if len(chunks) == 1 else [first]
         else:
-            return "", None, code, state
+            return "", [], code, state, None, None
     road_part: str | None = None       # the last part, if it was set aside as a road
     for raw in chunks[1:]:
         part = raw.strip(" .")
@@ -1045,6 +1175,8 @@ def _tail_after(
         if code is not None:
             part = re.sub(r"\bSt\.\s", "St ", part)
         road_part = None
+        if take_box(part):
+            continue
         # A second road is a short part; a long one is prose running on
         # ("Lagos and copy the invoice to 12 Long Street").
         second_road = (len(part.split()) <= 6
@@ -1054,13 +1186,13 @@ def _tail_after(
                     and not (code is not None and _places.town_rank(part) >= 3))):
             # A landmark may end in the town: "Off Obodo Road Ibadan".
             landmark, town = _town_at_end(part)
-            anchor = anchor or _clean(landmark)
+            anchors.append(_clean(landmark) or landmark)
             if town:
                 places.append(town)
             elif second_road and not re.search(r"\d", part):
                 road_part = part
             continue
-        if _BOX_IN_PART_RE.search(part) or _UNIT_RE.fullmatch(part):
+        if _UNIT_RE.fullmatch(part):
             continue
         # A postcode closes the line, so it is an address to its end: a part is a
         # place however it is written ("Burton on Trent").
@@ -1077,8 +1209,8 @@ def _tail_after(
     # "68 Ajala Road, Earls Court, SW5 0RD": a town named like a road.
     if code is not None and not places and road_part is not None:
         places.append(road_part)
-        anchor = None if anchor == road_part else anchor
-    return ", ".join(_order_places(places)), anchor, code, state
+        anchors = [a for a in anchors if a != road_part]
+    return ", ".join(_order_places(places)), anchors, code, state, box, box_code
 
 
 def _town_at_end(part: str) -> tuple[str, str | None]:
@@ -1106,9 +1238,19 @@ def _build_box_address_from_match(m: re.Match[str], full_text: str) -> Address |
     raw = m.group(0).strip()
     span = (m.start(), m.end())
 
-    components = AddressComponents(plot=_clean(m.groupdict().get("plot")))
-    tail, code, state = _closing_code(m.groupdict().get("tail") or "")
+    components = AddressComponents(po_box=_clean(m.group("box")))
+    lead = ""
+    if not m.group("tail") and not m.group("box").casefold().startswith("box"):
+        # "P.O. Box 991-00100 Nairobi, Kenya": a known town with no comma before it.
+        after = re.match(r"[ \t]+(?P<town>" + _TAIL_SEGMENT + r")(?P<rest>(?:\s*,\s*"
+                         + _TAIL_SEGMENT + r"){0,4})", full_text[m.end():])
+        if after is not None and _places.town_rank(after.group("town")) >= 3:
+            lead = after.group("town") + after.group("rest")
+            span = (m.start(), m.end() + after.end())
+            raw = full_text[span[0]:span[1]].strip()
+    tail, code, state = _closing_code(lead or m.group("tail") or "")
     _parse_tail(tail, components)
+    code = code or m.group("code")
     if code is not None and components.postal_code is None:
         components.postal_code = code
     if state is not None:
@@ -1140,8 +1282,11 @@ def _build_landmark_address_from_match(m: re.Match[str], full_text: str) -> Addr
     anchor_text = m.group("anchor")
     anchor_type = _classify_anchor(anchor_text)
 
-    components = AddressComponents(anchor=anchor_text, anchor_type=anchor_type)
-    _parse_tail(m.groupdict().get("tail") or "", components)
+    parts = [p.strip() for p in m.group("tail").split(",") if p.strip()]
+    more = [p for p in parts if _ANCHOR_PART_RE.fullmatch(p)]
+    components = AddressComponents(anchor=anchor_text, anchor_type=anchor_type,
+                                   more_anchors=_first_and_rest([anchor_text, *more])[1])
+    _parse_tail(", ".join([p for p in parts if p not in more][:4]), components)
 
     has_locality = bool(
         components.city or components.neighborhood or components.postal_code
@@ -1273,16 +1418,11 @@ def _parse_tail(tail: str, components: AddressComponents) -> None:
 # Internal: anchor (landmark) detection
 # ---------------------------------------------------------------------------
 
-def _find_anchor_near(text: str, address_span: tuple[int, int]) -> tuple[str, str] | None:
-    """Find a landmark anchor (e.g., "behind the Total filling station")
-    near the address span — typically immediately before."""
-    window_start = max(0, address_span[0] - 80)
-    window = text[window_start:address_span[0]]
-    m = re.search(_ANCHOR_RE, window)
-    if not m:
-        return None
-    anchor_text = m.group("anchor")
-    return anchor_text, _classify_anchor(anchor_text)
+def _find_anchors_near(text: str, address_span: tuple[int, int], after: int) -> list[str]:
+    """The landmarks near the address span, typically immediately before it
+    ("behind the Total filling station, 12 Ajala Road")."""
+    window = text[max(after, address_span[0] - 80):address_span[0]]
+    return [m.group("anchor") for m in re.finditer(_ANCHOR_RE, window)]
 
 
 def _find_unit_near(text: str, address_span: tuple[int, int]) -> str | None:
@@ -1299,9 +1439,9 @@ def _find_unit_near(text: str, address_span: tuple[int, int]) -> str | None:
     return _clean(m.group(0)) if m else None
 
 
-def _find_anchor_start(text: str, address_span: tuple[int, int]) -> int:
+def _find_anchor_start(text: str, address_span: tuple[int, int], after: int) -> int:
     """Return the start offset of the anchor (if any) preceding ``address_span``."""
-    window_start = max(0, address_span[0] - 80)
+    window_start = max(after, address_span[0] - 80)
     window = text[window_start:address_span[0]]
     m = re.search(_ANCHOR_RE, window)
     if not m:
@@ -1542,7 +1682,7 @@ def _score_address(components: AddressComponents) -> float:
         score += 0.15
     if components.postal_code:
         score += 0.1
-    if components.plot or components.street_number:
+    if components.plot or components.street_number or components.po_box:
         score += 0.1
     if components.anchor:
         score += 0.05

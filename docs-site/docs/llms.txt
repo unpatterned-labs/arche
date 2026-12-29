@@ -1,14 +1,16 @@
 # arche
 
-> arche decides whether messy records of people, organisations, places and products describe one real-world thing, shows the evidence, and keeps a receipt you can replay. It also finds and masks personal data under a named statute, reads places and their roles out of free text, and reads time expressions. It runs locally, offline on the base install, in Python 3.11+. Package: `arche-core` on PyPI. Licence: Apache-2.0.
+> arche turns messy documents and records into data you can trust: linked, protected and explained. It decides whether records of people, organisations, places and products describe one real-world thing, shows the evidence, and keeps a receipt you can replay. It finds and masks personal data, telling a person's details from an organisation's, under each country's policy pack, reads places and their roles out of free text, and reads time expressions. It runs locally, offline on the base install, in Python 3.11+. Package: `arche-core` on PyPI. Licence: Apache-2.0.
 
-This file is for language models and agents writing code that uses arche. It gives the rules that change what correct code looks like, a short example for each task, and links to the full pages. Every example here runs on arche-core 0.14.0 and is executed in the project's test suite.
+This file is for language models and agents writing code that uses arche. It gives the rules that change what correct code looks like, a short example for each task, and links to the full pages. Every example here runs on arche-core 0.15.0 and is executed in the project's test suite.
 
 ## Install
 
 ```bash
 pip install arche-core                 # the base install: rules, no models, no network
-pip install "arche-core[detect]"       # torch and transformers: the personal-data model and the organisation encoder
+pip install "arche-core[detect2]"      # the local personal-data model (GLiNER2-PII)
+pip install "arche-core[detect]"       # torch and transformers: the organisation encoder
+pip install "arche-core[ledger]"       # keep decisions in DuckDB to explain and replay them
 pip install "arche-core[llm]"          # OpenAI and Anthropic clients for the model hooks
 pip install "arche-core[mcp]"          # the MCP server
 ```
@@ -22,7 +24,9 @@ pip install "arche-core[mcp]"          # the MCP server
 5. **Values stay out of reports.** Spans, receipts and reports give offsets, categories and field names. A method that can show values takes `reveal=True`; leave it off unless the user asked to see them.
 6. **No anchor, no date.** `extract_times` resolves "tomorrow" only against the `anchor=` you pass (when the text was written). Ambiguous readings come back with `ambiguous=True` and every reading in `alternatives`; show the ambiguity, do not pick silently.
 7. **Models propose; rules decide.** `propose=` on `extract_places` and `extract_times` adds a language model, but every proposal is checked against the text and the rules' tables, and the rules' own findings stand. The organisation encoder adds candidate pairs; the comparators still decide.
-8. **Experimental:** `arche.time`, place roles, and the `legal_entity` pack. Say so when you rely on them.
+8. **Experimental:** `arche.time`, place roles, the `legal_entity` pack, `ask=` and the identity graph. Say so when you rely on them.
+9. **A model sees the data unless it is local.** `judge=` (on `deidentify`, `detect_pii`, `Pipeline`) is sent the text before it is masked, and `ask=` (on `reconcile`) is sent the records, unless the model is an Ollama on the same machine. Use `"ollama/..."` for personal data unless the user chose otherwise, and say which you used. `result.pins["judge"]["local"]` and `result["pins"]["ask"]["local"]` record it.
+10. **Do not overclaim.** arche applies a policy pack per country and cites the section; the packs are written and checked by its maintainers, some are early drafts, and none is legal advice. arche does not do coded "privacy-preserving record linkage" by a third party; it matches inside each organisation and shares only the decision. Decisions are replayable only when kept in a ledger, and model-made decisions are recorded but not replayed.
 
 ## Find and mask personal data
 
@@ -132,6 +136,41 @@ print([m.text for m in found], found.proposal.violations)   # ['tonight'] []
 
 `propose` also takes an `arche.llm.LLMConfig(provider=..., model=...)`. For time, the model never writes a date: it points at the span, its numbers and its cue words, and the rules compute the date. For places, a proposed role is kept only when its cue is in the text, next to the place, and mapped to that role by the cue pack. `found.proposal` lists every dropped (`violations`) and weakened (`downgrades`) proposal, and `found.proposal.pins()` the model and prompt digest.
 
+## A language model as judge, or for unclear matches
+
+```python
+import json
+
+def judge(messages):                 # any callable: chat messages in, the model's text out
+    return json.dumps({"details": [], "people": [], "homes": [], "numbers": []})
+
+safe = arche.deidentify("Call the ward on 0803 555 0177.", jurisdiction="NG", backend="basic", judge=judge)
+print(safe.pins["judge"]["how"], safe.judged)          # asked ()
+```
+
+`judge="ollama/qwen2.5:7b-instruct"` asks a local model whose each detail is; it may leave an organisation's detail in clear, or add one arche missed, and the country's pack still decides the rendering. `reconcile(..., ask="ollama/...")` asks a model to settle records left in review: it answers a candidate, `none` or `not sure`. Measured: https://unpatterned-labs.github.io/arche/reference/benchmarks/#judge-models
+
+## An identity graph
+
+```python
+from arche.identity import load_graph, name_checks
+
+graph = load_graph({
+    "names": [{"entity_id": "c1", "name": "Rowan Trading Ltd", "kind": "primary"},
+              {"entity_id": "c1", "name": "Breakspear Medical Ltd", "kind": "former", "valid_until": "2023-05-01"},
+              {"entity_id": "c2", "name": "Breakspear Medical Ltd", "kind": "primary"}],
+    "references": [{"reference_id": "01", "entity_id": "c1"}, {"reference_id": "02", "entity_id": "c2"}],
+})
+rows = [{"id": "r1", "company": "01", "name": "Hillside Care"}]
+print([x["finding"] for x in name_checks(graph, rows, ref_field="company")])   # ['name_not_known']
+```
+
+`graph=` on `reconcile` takes a graph, an open connection (Neo4j session, Ladybug, DuckDB, Oxigraph, rdflib), a dict of rows or a file. Each record gains its entity's other names; a match made on a name another entity used to have becomes `review` with `graph_check`; with `ask=`, the model also sees former names, how crowded an address is and ownership links. `name_checks` lists records whose number and name point at different entities.
+
+## Linking sensitive records
+
+Each organisation runs arche where its records are and answers a request with a decision, never the record: `find(request, register, entity="person")` gives `found`, `ambiguous` (not a match) or `not_found`; `arche.attest.attest(...)` signs the answer. Page: https://unpatterned-labs.github.io/arche/how-it-works/linking-sensitive-records/
+
 ## Keep, explain and replay decisions
 
 ```python
@@ -159,6 +198,7 @@ print(ledger.replay(r.decision_id).reproduced)  # True
 - [How arche improves a match](https://unpatterned-labs.github.io/arche/how-it-works/improving-a-match/): each step, its baseline, and where it stands
 - [Extras](https://unpatterned-labs.github.io/arche/reference/extras/): which install unlocks which name
 - [Benchmarks](https://unpatterned-labs.github.io/arche/reference/benchmarks/): what was measured, and how
+- [arche and other tools](https://unpatterned-labs.github.io/arche/reference/compared/): GLiNER, Presidio, libpostal, Pelias, Splink
 
 ## Optional
 

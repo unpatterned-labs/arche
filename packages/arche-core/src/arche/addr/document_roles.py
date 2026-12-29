@@ -336,7 +336,7 @@ def _detect_spans(text: str, shadow: str, cue_ends: Sequence[int]) -> list[_Span
             addr = parse_address(shadow[start:end]) or addr
             addr.span = (start, end)
         c = addr.components
-        strong = bool(c.street_number or c.plot or c.postal_code)
+        strong = bool(c.street_number or c.plot or c.po_box or c.postal_code)
         if not strong and "," not in shadow[start:end]:
             continue                          # a bare "High Street"
         spans.append(_Span(start, end, 2 if strong else 1, addr))

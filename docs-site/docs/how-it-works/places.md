@@ -36,7 +36,7 @@ print(za.components.plot, "|", za.components.street_number, za.components.street
 
 ```text
 7B Allen Avenue, Ikeja, Lagos, Nigeria (0, 38)
-AddressComponents(plot=None, street_number='7B', street='Allen Avenue', anchor=None, anchor_type=None, neighborhood='Ikeja', area=None, city='Lagos', region=None, country='NG', postal_code=None)
+AddressComponents(plot=None, street_number='7B', street='Allen Avenue', anchor=None, anchor_type=None, neighborhood='Ikeja', area=None, city='Lagos', region=None, country='NG', postal_code=None, po_box=None, more_anchors=())
 NG 0.95
 Unit 5B | 22 Riebeek Street | Cape Town 8001 | ZA
 ```

@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1340" height="574" viewBox="0 0 1340 574" font-family="Inter, Helvetica, Arial, sans-serif">
+<rect width="1340" height="574" fill="#FFFFFF"/>
+<text x="30" y="46" font-size="26" font-weight="700" fill="#222" text-anchor="start">One made-up Lagos address, split by four tools</text>
+<text x="30" y="82" font-size="19" font-weight="400" fill="#444" text-anchor="start">Plot 12, Akintan Crescent, off Unity Road, opposite the old cinema, Ikeja, Lagos</text>
+<text x="242" y="128" font-size="16" font-weight="600" fill="#555" text-anchor="start">House number</text>
+<text x="392" y="128" font-size="16" font-weight="600" fill="#555" text-anchor="start">Road</text>
+<text x="792" y="128" font-size="16" font-weight="600" fill="#555" text-anchor="start">Suburb</text>
+<text x="982" y="128" font-size="16" font-weight="600" fill="#555" text-anchor="start">City</text>
+<text x="1152" y="128" font-size="16" font-weight="600" fill="#555" text-anchor="start">State</text>
+<line x1="30" x2="1310" y1="144" y2="144" stroke="#D5D5D5"/>
+<text x="30" y="183.5" font-size="20" font-weight="600" fill="#666" text-anchor="start">Should be</text>
+<text x="242" y="183.5" font-size="18" font-weight="400" fill="#444" text-anchor="start">12</text>
+<text x="392" y="183.5" font-size="18" font-weight="400" fill="#444" text-anchor="start">Akintan Crescent</text>
+<text x="792" y="183.5" font-size="18" font-weight="400" fill="#444" text-anchor="start">Ikeja</text>
+<text x="982" y="183.5" font-size="18" font-weight="400" fill="#444" text-anchor="start">Lagos</text>
+<text x="1152" y="183.5" font-size="18" font-weight="400" fill="#999" text-anchor="start">none</text>
+<line x1="30" x2="1310" y1="211" y2="211" stroke="#D5D5D5"/>
+<text x="30" y="250.5" font-size="20" font-weight="700" fill="#222" text-anchor="start">arche</text>
+<rect x="234" y="217" width="142" height="55" rx="6" fill="#E9F5EC" stroke="#8CC29A"/>
+<text x="244" y="250.5" font-size="18" font-weight="400" fill="#222" text-anchor="start">12</text>
+<rect x="384" y="217" width="392" height="55" rx="6" fill="#E9F5EC" stroke="#8CC29A"/>
+<text x="394" y="250.5" font-size="18" font-weight="400" fill="#222" text-anchor="start">Akintan Crescent</text>
+<rect x="784" y="217" width="182" height="55" rx="6" fill="#E9F5EC" stroke="#8CC29A"/>
+<text x="794" y="250.5" font-size="18" font-weight="400" fill="#222" text-anchor="start">Ikeja</text>
+<rect x="974" y="217" width="162" height="55" rx="6" fill="#E9F5EC" stroke="#8CC29A"/>
+<text x="984" y="250.5" font-size="18" font-weight="400" fill="#222" text-anchor="start">Lagos</text>
+<text x="1152" y="250.5" font-size="18" font-weight="400" fill="#999" text-anchor="start">none</text>
+<line x1="30" x2="1310" y1="278" y2="278" stroke="#D5D5D5"/>
+<text x="30" y="329.0" font-size="20" font-weight="700" fill="#222" text-anchor="start">libpostal</text>
+<rect x="234" y="284" width="142" height="78" rx="6" fill="#FDF0EE" stroke="#D98C80"/>
+<text x="244" y="308" font-size="18" font-weight="400" fill="#222" text-anchor="start">plot 12</text>
+<text x="244" y="354" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">wrong</text>
+<rect x="384" y="284" width="392" height="78" rx="6" fill="#FDF0EE" stroke="#D98C80"/>
+<text x="394" y="308" font-size="18" font-weight="400" fill="#222" text-anchor="start">akintan crescent off unity road opposite</text>
+<text x="394" y="331" font-size="18" font-weight="400" fill="#222" text-anchor="start">the old cinema ikeja lagos</text>
+<text x="394" y="354" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">wrong</text>
+<rect x="784" y="284" width="182" height="78" rx="6" fill="#FDF0EE" stroke="#D98C80" stroke-dasharray="5 4"/>
+<text x="794" y="328.0" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">missed</text>
+<rect x="974" y="284" width="162" height="78" rx="6" fill="#FDF0EE" stroke="#D98C80" stroke-dasharray="5 4"/>
+<text x="984" y="328.0" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">missed</text>
+<text x="1152" y="329.0" font-size="18" font-weight="400" fill="#999" text-anchor="start">none</text>
+<line x1="30" x2="1310" y1="368" y2="368" stroke="#D5D5D5"/>
+<text x="30" y="407.5" font-size="20" font-weight="700" fill="#222" text-anchor="start">pelias</text>
+<rect x="234" y="374" width="142" height="55" rx="6" fill="#E9F5EC" stroke="#8CC29A"/>
+<text x="244" y="407.5" font-size="18" font-weight="400" fill="#222" text-anchor="start">12</text>
+<rect x="384" y="374" width="392" height="55" rx="6" fill="#E9F5EC" stroke="#8CC29A"/>
+<text x="394" y="407.5" font-size="18" font-weight="400" fill="#222" text-anchor="start">Akintan Crescent</text>
+<rect x="784" y="374" width="182" height="55" rx="6" fill="#FDF0EE" stroke="#D98C80" stroke-dasharray="5 4"/>
+<text x="794" y="406.5" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">missed</text>
+<rect x="974" y="374" width="162" height="55" rx="6" fill="#FDF0EE" stroke="#D98C80"/>
+<text x="984" y="398" font-size="18" font-weight="400" fill="#222" text-anchor="start">Ikeja</text>
+<text x="984" y="421" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">wrong</text>
+<rect x="1144" y="374" width="162" height="55" rx="6" fill="#FDF0EE" stroke="#D98C80"/>
+<text x="1154" y="398" font-size="18" font-weight="400" fill="#222" text-anchor="start">Lagos</text>
+<text x="1154" y="421" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">should be empty</text>
+<line x1="30" x2="1310" y1="435" y2="435" stroke="#D5D5D5"/>
+<text x="30" y="474.5" font-size="20" font-weight="700" fill="#222" text-anchor="start">GLiNER</text>
+<rect x="234" y="441" width="142" height="55" rx="6" fill="#FDF0EE" stroke="#D98C80"/>
+<text x="244" y="465" font-size="18" font-weight="400" fill="#222" text-anchor="start">Plot 12</text>
+<text x="244" y="488" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">wrong</text>
+<rect x="384" y="441" width="392" height="55" rx="6" fill="#E9F5EC" stroke="#8CC29A"/>
+<text x="394" y="474.5" font-size="18" font-weight="400" fill="#222" text-anchor="start">Akintan Crescent</text>
+<rect x="784" y="441" width="182" height="55" rx="6" fill="#FDF0EE" stroke="#D98C80"/>
+<text x="794" y="465" font-size="18" font-weight="400" fill="#222" text-anchor="start">Unity Road</text>
+<text x="794" y="488" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">wrong</text>
+<rect x="974" y="441" width="162" height="55" rx="6" fill="#FDF0EE" stroke="#D98C80"/>
+<text x="984" y="465" font-size="18" font-weight="400" fill="#222" text-anchor="start">Ikeja</text>
+<text x="984" y="488" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">wrong</text>
+<rect x="1144" y="441" width="162" height="55" rx="6" fill="#FDF0EE" stroke="#D98C80"/>
+<text x="1154" y="465" font-size="18" font-weight="400" fill="#222" text-anchor="start">Lagos</text>
+<text x="1154" y="488" font-size="14" font-weight="600" fill="#A33A2A" text-anchor="start">should be empty</text>
+<line x1="30" x2="1310" y1="502" y2="502" stroke="#D5D5D5"/>
+<text x="30" y="532" font-size="14" font-weight="400" fill="#666" text-anchor="start">&quot;off Unity Road&quot; and &quot;opposite the old cinema&quot; are directions, so they belong in no field. One example, not a score: in the blind test</text>
+<text x="30" y="552" font-size="14" font-weight="400" fill="#666" text-anchor="start">on 250 African addresses, arche got every field right on 52.0%, libpostal on 16.4% and pelias on 14.8%. GLiNER was not in that test.</text>
+</svg>

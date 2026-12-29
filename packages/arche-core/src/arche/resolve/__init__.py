@@ -1101,6 +1101,8 @@ def _choose_backend(list_a, list_b, entity, kwargs) -> tuple[str, dict]:
         return arche("external candidates supplied; the arche engine consumes them")
     if kwargs.get("retrieve") is not None:
         return arche("an encoder was supplied; the arche engine adds its candidates")
+    if kwargs.get("min_gap") or "block_keep" in kwargs:
+        return arche("min_gap and block_keep are options of the arche engine")
     if size < AUTO_SPLINK_FLOOR:
         return arche(f"{size} records is below the floor of {AUTO_SPLINK_FLOOR}")
     chain = RECIPE_CHAIN.get(entity or "")
@@ -1545,6 +1547,8 @@ def _reconcile_names_known(list_a, list_b, comparators, *, entity, tf, decl, nam
     if names_field is not None:
         if "candidate_pairs" in kwargs or "truth_pairs" in kwargs:
             raise ValueError("names_field= does not take candidate_pairs= or truth_pairs= yet")
+        if kwargs.get("min_gap"):
+            raise ValueError("names_field= does not take min_gap= yet")
         pins["names_field"] = names_field
     if known:
         pins["known"] = nk.known_pin(settled)
@@ -1566,6 +1570,9 @@ def _reconcile_names_known(list_a, list_b, comparators, *, entity, tf, decl, nam
     matches = result["matches"]
     if names_field is not None:
         matches = nk.collapse(matches, origin_a, origin_b)
+        # Counted over names, not records: a record's own other names would be
+        # its runner-up.
+        result.pop("runner_up", None)
         if unique_match == "name_only":
             raise ValueError("names_field= does not take unique_match='name_only' yet")
         if unique_match:

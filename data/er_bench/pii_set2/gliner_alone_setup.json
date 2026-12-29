@@ -1,0 +1,12 @@
+{
+ "written": "2026-12-20, before the run",
+ "question": "what does arche add to GLiNER2-PII on its own?",
+ "model": "fastino/gliner2-privacy-filter-PII-multi",
+ "revision": "bb79244e189b0b5ae62b0abe00922b5931800864",
+ "labels": ["person", "email", "phone_number", "address", "city", "state_or_region", "postal_code", "country", "date_of_birth", "national_id_number", "passport_number", "drivers_license_number", "tax_id", "bank_account", "iban", "payment_card", "ip_address", "password"],
+ "labels_note": "the 18 labels arche asks the model for (arche.detect.model.LABELS_ASKED)",
+ "threshold": 0.5,
+ "masked": "every span the model returns for any of the labels; no rules, no checks, no statute pack",
+ "scorer": "data/scripts/benchmark_pii_set2.py, the same scorer as every other arm",
+ "runs": "once on the sealed texts and once on the public edition"
+}

@@ -625,6 +625,7 @@ class Pipeline:
                         comp = addr.components
                         meta = {
                             "plot": comp.plot or None,
+                            "po_box": comp.po_box or None,
                             "street_number": comp.street_number or None,
                             "street": comp.street or None,
                             # Landmark anchor is the operative locator in
@@ -632,6 +633,7 @@ class Pipeline:
                             # so downstream resolution can match on it.
                             "anchor": comp.anchor or None,
                             "anchor_type": comp.anchor_type or None,
+                            "more_anchors": list(comp.more_anchors) or None,
                             "neighborhood": comp.neighborhood or None,
                             "city": comp.city or None,
                             "region": comp.region or None,

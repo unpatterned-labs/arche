@@ -14,10 +14,18 @@ on:
     paths:
       - "packages/arche-core/**"
       - ".github/workflows/arche-core-tests.yml"
+      # The tests run the README's and the docs site's code, and check their numbers.
+      - "README.md"
+      - "docs-site/**"
+      - "CONTRIBUTING.md"
   pull_request:
     paths:
       - "packages/arche-core/**"
       - ".github/workflows/arche-core-tests.yml"
+      # The tests run the README's and the docs site's code, and check their numbers.
+      - "README.md"
+      - "docs-site/**"
+      - "CONTRIBUTING.md"
 
 jobs:
   tests:

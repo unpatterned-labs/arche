@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1880" height="910" viewBox="0 0 1880 910" font-family="Inter, Helvetica, Arial, sans-serif">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#5F5E5A"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#D9534F"/></marker>
+<marker id="ab" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#378ADD"/></marker>
+<marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#888780"/></marker>
+</defs>
+<rect width="1880" height="910" fill="#FFFFFF"/>
+
+<rect x="16" y="112" width="1848" height="708" rx="18" fill="none" stroke="#3B9B5C" stroke-width="2.5" stroke-dasharray="12 8"/>
+<text x="40" y="146" font-size="19" font-weight="600" fill="#2E7D4A">Your infrastructure: data stays here unless you opt in</text>
+
+<rect x="1580" y="24" width="270" height="66" rx="10" fill="#FFFFFF" stroke="#888780" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="1715" y="51" font-size="17" font-weight="600" fill="#444441" text-anchor="middle">Cloud model (opt-in)</text>
+<text x="1715" y="74" font-size="14" fill="#5F5E5A" text-anchor="middle">Text leaves only if you choose</text>
+<path d="M1576 57 H712 V261" fill="none" stroke="#888780" stroke-width="1.5" stroke-dasharray="6 5" marker-end="url(#ag)"/>
+<path d="M1260 57 V261" fill="none" stroke="#888780" stroke-width="1.5" stroke-dasharray="6 5" marker-end="url(#ag)"/>
+
+<g>
+<path d="M40 300 V430 A80 18 0 0 0 200 430 V300" fill="#E6F1FB" stroke="#378ADD" stroke-width="2"/>
+<ellipse cx="120" cy="300" rx="80" ry="18" fill="#F3F8FD" stroke="#378ADD" stroke-width="2"/>
+<text x="120" y="360" font-size="17" font-weight="600" fill="#0C447C" text-anchor="middle">Documents</text>
+<text x="120" y="382" font-size="17" font-weight="600" fill="#0C447C" text-anchor="middle">and records</text>
+<text x="120" y="412" font-size="13" fill="#185FA5" text-anchor="middle">PDFs, scans,</text>
+<text x="120" y="430" font-size="13" fill="#185FA5" text-anchor="middle">forms, lists</text>
+</g>
+<line x1="204" y1="365" x2="236" y2="365" stroke="#5F5E5A" stroke-width="2" marker-end="url(#a)"/>
+
+<rect x="240" y="210" width="760" height="280" rx="14" fill="#F7F6FE" stroke="#7F77DD" stroke-width="2" stroke-dasharray="10 6"/>
+<text x="262" y="243" font-size="20" font-weight="600" fill="#534AB7">Understand and protect</text>
+
+<g>
+<rect x="260" y="265" width="165" height="200" rx="10" fill="#EEEDFE" stroke="#7F77DD" stroke-width="1.5"/>
+<circle cx="284" cy="289" r="14" fill="#534AB7"/><text x="284" y="294.5" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="342" y="330" font-size="17" font-weight="600" fill="#3C3489" text-anchor="middle">Read</text>
+<text x="342" y="362" font-size="13.5" fill="#534AB7" text-anchor="middle">Text and fields</text>
+<text x="342" y="381" font-size="13.5" fill="#534AB7" text-anchor="middle">from PDFs, scans</text>
+<text x="342" y="400" font-size="13.5" fill="#534AB7" text-anchor="middle">and forms</text>
+</g>
+<g>
+<rect x="445" y="265" width="165" height="200" rx="10" fill="#EEEDFE" stroke="#7F77DD" stroke-width="1.5"/>
+<circle cx="469" cy="289" r="14" fill="#534AB7"/><text x="469" y="294.5" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="527" y="330" font-size="17" font-weight="600" fill="#3C3489" text-anchor="middle">Find</text>
+<text x="527" y="362" font-size="13.5" fill="#534AB7" text-anchor="middle">Names, ids, phones,</text>
+<text x="527" y="381" font-size="13.5" fill="#534AB7" text-anchor="middle">homes, places.</text>
+<text x="527" y="400" font-size="13.5" fill="#534AB7" text-anchor="middle">Rules plus</text>
+<text x="527" y="419" font-size="13.5" fill="#534AB7" text-anchor="middle">small models</text>
+</g>
+<g>
+<rect x="630" y="265" width="165" height="200" rx="10" fill="#EEEDFE" stroke="#7F77DD" stroke-width="1.5"/>
+<circle cx="654" cy="289" r="14" fill="#534AB7"/><text x="654" y="294.5" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="712" y="330" font-size="17" font-weight="600" fill="#3C3489" text-anchor="middle">Judge</text>
+<text x="712" y="362" font-size="13.5" fill="#534AB7" text-anchor="middle">Whose is it: a</text>
+<text x="712" y="381" font-size="13.5" fill="#534AB7" text-anchor="middle">person's or an</text>
+<text x="712" y="400" font-size="13.5" fill="#534AB7" text-anchor="middle">organisation's?</text>
+<text x="712" y="419" font-size="13.5" fill="#534AB7" text-anchor="middle">Model optional</text>
+</g>
+<g>
+<rect x="815" y="265" width="165" height="200" rx="10" fill="#EEEDFE" stroke="#7F77DD" stroke-width="1.5"/>
+<circle cx="839" cy="289" r="14" fill="#534AB7"/><text x="839" y="294.5" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="897" y="330" font-size="17" font-weight="600" fill="#3C3489" text-anchor="middle">Mask</text>
+<text x="897" y="362" font-size="13.5" fill="#534AB7" text-anchor="middle">Mask, token or</text>
+<text x="897" y="381" font-size="13.5" fill="#534AB7" text-anchor="middle">drop, as each</text>
+<text x="897" y="400" font-size="13.5" fill="#534AB7" text-anchor="middle">country's policy</text>
+<text x="897" y="419" font-size="13.5" fill="#534AB7" text-anchor="middle">pack says</text>
+</g>
+<line x1="425" y1="365" x2="441" y2="365" stroke="#5F5E5A" stroke-width="2" marker-end="url(#a)"/>
+<line x1="610" y1="365" x2="626" y2="365" stroke="#5F5E5A" stroke-width="2" marker-end="url(#a)"/>
+<line x1="795" y1="365" x2="811" y2="365" stroke="#5F5E5A" stroke-width="2" marker-end="url(#a)"/>
+<line x1="1000" y1="365" x2="1036" y2="365" stroke="#5F5E5A" stroke-width="2" marker-end="url(#a)"/>
+
+<g>
+<path d="M1040 300 V430 A70 16 0 0 0 1180 430 V300" fill="#E6F1FB" stroke="#378ADD" stroke-width="2"/>
+<ellipse cx="1110" cy="300" rx="70" ry="16" fill="#F3F8FD" stroke="#378ADD" stroke-width="2"/>
+<text x="1110" y="365" font-size="17" font-weight="600" fill="#0C447C" text-anchor="middle">Protected</text>
+<text x="1110" y="387" font-size="17" font-weight="600" fill="#0C447C" text-anchor="middle">data</text>
+</g>
+<line x1="1180" y1="365" x2="1216" y2="365" stroke="#5F5E5A" stroke-width="2" marker-end="url(#a)"/>
+
+<g>
+<rect x="1220" y="265" width="180" height="200" rx="10" fill="#EEEDFE" stroke="#7F77DD" stroke-width="1.5"/>
+<circle cx="1244" cy="289" r="14" fill="#534AB7"/><text x="1244" y="294.5" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">5</text>
+<text x="1310" y="330" font-size="17" font-weight="600" fill="#3C3489" text-anchor="middle">Link and check</text>
+<text x="1310" y="362" font-size="13.5" fill="#534AB7" text-anchor="middle">Match records; the</text>
+<text x="1310" y="381" font-size="13.5" fill="#534AB7" text-anchor="middle">graph checks names</text>
+<text x="1310" y="400" font-size="13.5" fill="#534AB7" text-anchor="middle">and owners; a model</text>
+<text x="1310" y="419" font-size="13.5" fill="#534AB7" text-anchor="middle">settles the unclear</text>
+</g>
+<line x1="1400" y1="365" x2="1416" y2="365" stroke="#5F5E5A" stroke-width="2" marker-end="url(#a)"/>
+
+<polygon points="1490,295 1560,365 1490,435 1420,365" fill="#FDF3E1" stroke="#D99A2B" stroke-width="2"/>
+<text x="1490" y="361" font-size="15" font-weight="600" fill="#633806" text-anchor="middle">Confident</text>
+<text x="1490" y="380" font-size="15" font-weight="600" fill="#633806" text-anchor="middle">enough?</text>
+
+<path d="M1490 295 V180 H1310 V261" fill="none" stroke="#D9534F" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="1300" y="164" width="200" height="32" rx="16" fill="#FDECEC" stroke="#D9534F" stroke-width="1.5"/>
+<text x="1400" y="185" font-size="14" font-weight="600" fill="#A32D2D" text-anchor="middle">No: a person decides</text>
+
+<line x1="1560" y1="365" x2="1636" y2="365" stroke="#3B9B5C" stroke-width="2" marker-end="url(#a)"/>
+<rect x="1576" y="335" width="44" height="22" rx="11" fill="#EAF6EE" stroke="#3B9B5C" stroke-width="1.2"/>
+<text x="1598" y="351" font-size="13" font-weight="600" fill="#2E7D4A" text-anchor="middle">Yes</text>
+
+<g>
+<path d="M1640 300 V430 A90 18 0 0 0 1820 430 V300" fill="#EAF6EE" stroke="#3B9B5C" stroke-width="2"/>
+<ellipse cx="1730" cy="300" rx="90" ry="18" fill="#F4FBF6" stroke="#3B9B5C" stroke-width="2"/>
+<text x="1730" y="360" font-size="17" font-weight="600" fill="#1F5E36" text-anchor="middle">Linked records</text>
+<text x="1730" y="382" font-size="17" font-weight="600" fill="#1F5E36" text-anchor="middle">you can trust</text>
+<text x="1730" y="410" font-size="13" fill="#2E7D4A" text-anchor="middle">Masked, matched,</text>
+<text x="1730" y="428" font-size="13" fill="#2E7D4A" text-anchor="middle">explained</text>
+</g>
+
+<g>
+<path d="M1205 580 V665 A105 16 0 0 0 1415 665 V580" fill="#E6F1FB" stroke="#378ADD" stroke-width="2"/>
+<ellipse cx="1310" cy="580" rx="105" ry="16" fill="#F3F8FD" stroke="#378ADD" stroke-width="2"/>
+<text x="1310" y="623" font-size="15" font-weight="600" fill="#0C447C" text-anchor="middle">Your identity graph</text>
+<text x="1310" y="646" font-size="12.5" fill="#185FA5" text-anchor="middle">Neo4j, Ladybug, RDF, files</text>
+</g>
+<line x1="1310" y1="562" x2="1310" y2="471" stroke="#378ADD" stroke-width="1.8" stroke-dasharray="6 5" marker-end="url(#ab)"/>
+<text x="1322" y="522" font-size="13" fill="#185FA5">Former names, owners,</text>
+<text x="1322" y="540" font-size="13" fill="#185FA5">shared addresses</text>
+
+<rect x="1020" y="560" width="180" height="76" rx="10" fill="#FFFFFF" stroke="#888780" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="1110" y="592" font-size="15" font-weight="600" fill="#444441" text-anchor="middle">Leftover risk check</text>
+<text x="1110" y="614" font-size="13" fill="#5F5E5A" text-anchor="middle">Planned</text>
+<line x1="1110" y1="448" x2="1110" y2="556" stroke="#888780" stroke-width="1.5" stroke-dasharray="6 5" marker-end="url(#ag)"/>
+
+<line x1="620" y1="490" x2="620" y2="716" stroke="#3B9B5C" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#a)"/>
+<line x1="1490" y1="435" x2="1490" y2="716" stroke="#3B9B5C" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#a)"/>
+<rect x="240" y="720" width="1580" height="72" rx="12" fill="#EAF6EE" stroke="#3B9B5C" stroke-width="1.5"/>
+<circle cx="266" cy="756" r="14" fill="#2E7D4A"/><text x="266" y="761.5" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">6</text>
+<text x="292" y="750" font-size="17" font-weight="600" fill="#1F5E36">Decision record</text>
+<text x="292" y="773" font-size="14" fill="#2E7D4A">Every decision has an id: what was done, why, under which law and with which model. Keep it in a ledger to look it up, explain it and replay it. People review in Studio; agents use the same through MCP and HTTP.</text>
+
+<rect x="16" y="836" width="1100" height="58" rx="10" fill="#FFFFFF" stroke="#D3D1C7" stroke-width="1.2"/>
+<text x="34" y="870" font-size="14" font-weight="600" fill="#444441">Key</text>
+<path d="M80 856 V876 A12 4 0 0 0 104 876 V856" fill="#E6F1FB" stroke="#378ADD" stroke-width="1.5"/><ellipse cx="92" cy="856" rx="12" ry="4" fill="#F3F8FD" stroke="#378ADD" stroke-width="1.5"/>
+<text x="112" y="870" font-size="14" fill="#444441">Data</text>
+<rect x="170" y="856" width="26" height="20" rx="4" fill="#EEEDFE" stroke="#7F77DD" stroke-width="1.5"/><text x="204" y="870" font-size="14" fill="#444441">Step</text>
+<polygon points="276,854 288,866 276,878 264,866" fill="#FDF3E1" stroke="#D99A2B" stroke-width="1.5"/><text x="296" y="870" font-size="14" fill="#444441">Decision</text>
+<line x1="380" y1="866" x2="420" y2="866" stroke="#3B9B5C" stroke-width="2.5" stroke-dasharray="8 5"/><text x="428" y="870" font-size="14" fill="#444441">Your infrastructure</text>
+<rect x="580" y="856" width="26" height="20" rx="4" fill="#FFFFFF" stroke="#888780" stroke-width="1.5" stroke-dasharray="4 3"/><text x="614" y="870" font-size="14" fill="#444441">Optional or planned</text>
+<line x1="770" y1="866" x2="810" y2="866" stroke="#D9534F" stroke-width="2"/><text x="818" y="870" font-size="14" fill="#444441">Sent to a person</text>
+<text x="1860" y="880" font-size="13" fill="#888780" text-anchor="end">arche-core 0.15</text>
+</svg>

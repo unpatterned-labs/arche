@@ -111,6 +111,15 @@ registry, an official format specification, or a plain statement that this is
 how it is done where you are, which is also valid evidence. Corrections to
 existing data are as valuable as additions.
 
+## Who decides
+
+arche has one maintainer today, who reviews and merges every change and decides what goes into a release. Decisions that change what
+arche claims (a benchmark, a pass mark, a statute pack's actions) are written down in the pull request or the benchmark's own files
+before results are seen, so a reader can check that nothing moved after the fact.
+
+If you maintain a country pack (its law, identifiers, names or addresses), you will be asked to review changes to it. When there is a
+second maintainer or a first outside pack owner, this section becomes its own governance document.
+
 ## AI-assisted contributions
 
 AI-assisted contributions are allowed, but contributors remain fully

@@ -4,6 +4,47 @@ All notable changes to `arche-core` are documented here. Format loosely follows 
 
 ## [Unreleased]
 
+### Added
+- **`reconcile` reports the runner-up.** `result["runner_up"]` has one row for each left record with an edge: its best score, the next
+  best among everything compared, and the gap between them. `min_gap=` (off by default, pinned when on) holds a `match` at `review`
+  when the next candidate is closer than that; the edge then carries `runner_up_gap`. Not with `names_field=` yet.
+- **`block_keep=`** (default 50): how many candidates shared words propose for one record. `None` keeps all of them.
+- **P.O. boxes have a field of their own, `po_box`.** They were put in `plot`, where "PO Box 991" read as a house number. It also reads
+  PMB, Private Bag, Ghana's lettered boxes ("P.O. Box CT 1234") and Kenya's postcode after the box ("P.O. Box 991-00100"), and keeps a box
+  written beside a street. **If you read a box from `plot`, read `po_box` instead.** The end of a word is no longer a box ("inbox 5").
+- **An address keeps every landmark.** `components.anchors` has all of them in order, and `more_anchors` those after the first; `anchor`
+  is still the first one named. "Behind Obodo Mosque" with a capital is now read as a landmark too.
+
+### Changed
+- **A record's candidates no longer depend on the other records in the run.** Whether a word was too common to look records up by was
+  decided from its count in both lists, so a record could find its match in a small run and lose it in a large one. It is now decided
+  from `list_b` alone.
+- **Shared words propose the best 50 candidates, not all of them.** Candidates are ranked by how rare the words they share are; ties with
+  the last are kept, and so is any candidate with the same phone, email or date. Location and shared ids add theirs as before. On 2.4
+  million UK addresses, 1,000 look-ups per row: 99.5% found their address among about 50 candidates, against 99.7% among about 1,850
+  before; with the postcode missing 99.1%, with two typos 98.8%. **With two typos and no postcode it finds less: 83.2%, against 89.0%.**
+- **Scores and decision ids of existing runs are unchanged**, but a run may contain different pairs. The rule is pinned only where a
+  decision depends on the other candidates (`rerank`, `unique_match`, `min_gap`) or where `block_keep` was set, and those ids change.
+  Benchmarks: DBLP-ACM and Abt-Buy are unchanged; Febrl 4 keeps its 3,180 true matches, with 55 false (was 48); with twins and parents
+  added it finds 4,149 true matches (was 4,154), or 4,368 with typo matching on (was 4,374), with the same 433 false.
+- **Two landmarks in a row are one address, not two**: "behind the Total filling station, opposite the central mosque, Madina". A landmark
+  belongs to the street it is next to, not to a later one. Only the first landmark is compared when matching, as before.
+- **Address comparison treats a box as it did**: it counts where a box is the whole address, and is not weighed beside a street. PMBs and
+  lettered boxes now count too, so scores can change where a list has them.
+
+### Documentation
+- **The README, the docs home page and `llms.txt` tell one story: linked, protected, explained.** The README is also the PyPI page (a
+  test keeps the two identical), its examples run in the test suite and, in CI, on a clean install of the base wheel with their output
+  checked.
+- **Every headline number links to its result** on the benchmarks page, and a test fails when a number and its result disagree.
+- **New pages:** [Linking sensitive records](https://unpatterned-labs.github.io/arche/how-it-works/linking-sensitive-records/) (match
+  inside each organisation, share only the decision) and [arche and other tools](https://unpatterned-labs.github.io/arche/reference/compared/)
+  (GLiNER, Presidio, libpostal, Pelias, Splink).
+- **PII set 2 is published** (`data/er_bench/pii_set2/`): 200 invented texts, the answer key, the pass marks and results, with
+  `data/scripts/benchmark_pii_set2.py` to rerun them. Numbers that could belong to real people were replaced first. GLiNER2-PII alone
+  was added as a baseline, with its set-up written before the run: 81.9% hidden, 29.8% of look-alikes masked.
+- `CITATION.cff`, `ROADMAP.md`, and a "Who decides" section in `CONTRIBUTING.md`. Docs and README changes now run the tests.
+
 ## [0.15.0] — 2026-12-18
 
 Scored once on held-out text, with results fixed before the run: personal-data masking on a sealed set of 200 texts (`backend="gliner2-pii"` 92.5% of personal details hidden and 7.7% of look-alikes masked; with `judge=` and a local Qwen2.5 7B 93.3% and 4.8%; both past the 90% and 10% marks); graph facts shown to a model, on 2,127 charities (wrong matches 88 to 43); the name-history check, on 30,159 charities (flagged matches wrong 23 times as often; asking a model about them did not pass, so they go to a person). Not yet scored on held-out text: the address-parser changes (81.5% on development data), place roles v2, and `ask=` with candidates from the engine's own review edges.

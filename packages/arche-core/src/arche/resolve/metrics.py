@@ -186,8 +186,8 @@ def _route_pairs(list_a: list[dict], list_b: list[dict], route: Any, *,
                  field: str) -> set[tuple[int, int]]:
     """Candidate pairs, as row indices, for one route specification."""
     if route == "words":
-        from arche.resolve._block import token_candidate_pairs
-        return set(token_candidate_pairs(list_a, list_b, (field,)))
+        from arche.resolve._block import ranked_token_pairs
+        return set(ranked_token_pairs(list_a, list_b, (field,)))
     if isinstance(route, tuple) and route and route[0] == "tfidf":
         from arche.retrieval import CharNgramIndex
         k = int(route[1])

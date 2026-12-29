@@ -142,6 +142,7 @@ def _locate(text: str, fragment: str, near: int | None = None) -> tuple[int, int
 def _span_tier(span_text: str) -> int:
     addr = parse_address(span_text)
     if addr is not None and (addr.components.street or addr.components.plot
+                             or addr.components.po_box
                              or addr.components.postal_code):
         return 2
     if span_text.lower() in _gazetteer_index():
