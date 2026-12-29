@@ -155,7 +155,8 @@ def test_za_unit_prefix():
 def test_za_box_address():
     a = parse_address("P.O. Box 1234, Sandton, Johannesburg, 2196")
     assert a is not None
-    assert "Box 1234" in a.components.plot
+    assert a.components.po_box == "P.O. Box 1234"
+    assert a.components.plot is None
     assert a.components.city == "Johannesburg"
     assert a.country_inferred == "ZA"
 

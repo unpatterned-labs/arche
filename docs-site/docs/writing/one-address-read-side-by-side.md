@@ -121,7 +121,7 @@ This was one small model with one simple rule. A larger one, or one trained on a
 - **Suburbs.** On the African addresses it finds 31 of 80. This is its biggest gap.
 - **Ghana.** It was fully right on under half in the blind test.
 - **Australian unit numbers.** In the blind test it found 1 of 6. After more work it finds 3 of those same 6.
-- **PO boxes.** It has no field for them. "PO Box 991" lands in the same field as "Plot 12", so it can be taken for a house number. libpostal keeps the two apart.
+- **PO boxes.** In 0.15.0 it had no field for them. "PO Box 991" landed in the same field as "Plot 12", so it could be taken for a house number. libpostal keeps the two apart. We have since fixed this, for the next release.
 
 ## What we are building, and what comes next
 
@@ -134,8 +134,8 @@ Reading an address is only the first step. This is where it leads:
 
 Some of what comes next has already been started:
 
-1. **Fix what we know is broken: partly done.** After the blind Western test we added corners, more road endings, and short Australian units such as "U5". PO boxes, and suburbs in Africa, are still open.
-2. **Use the landmarks: built, but not tested on real addresses.** arche keeps the landmark as a field of its own. It keeps only the first one, though: in the Lagos address it remembers "off Unity Road" and loses the old cinema. If you give it your own list of places, with the landmark on it, it can use "behind Elim Pharmacy" to suggest the right door. In a made-up town it put the right door first 75% of the time when it knew which way the landmark faces, and 42% when it didn't. Next is keeping every landmark, then a fair test on real addresses. Nothing else in this article scores landmarks.
+1. **Fix what we know is broken: partly done.** After the blind Western test we added corners, more road endings, and short Australian units such as "U5". Since these tests, PO boxes have a field of their own. Suburbs in Africa are still open.
+2. **Use the landmarks: built, but not tested on real addresses.** arche keeps the landmark as a field of its own. In 0.15.0 it kept only the first one: in the Lagos address it remembered "off Unity Road" and lost the old cinema. The next release keeps both. If you give it your own list of places, with the landmark on it, it can use "behind Elim Pharmacy" to suggest the right door. In a made-up town it put the right door first 75% of the time when it knew which way the landmark faces, and 42% when it didn't. Next is a fair test on real addresses. Nothing else in this article scores landmarks.
 3. **Train a small address model of our own: planned, not started.** We think the rules are close to their limit. The model would learn from made-up addresses, labelled by a model running on our own machine and checked by people. It has to learn when to leave a field empty. We will use it only if it beats the rules on addresses neither has seen.
 4. **Get a second person to label.** So far one person has marked every answer.
 5. **Test again on new addresses**, from other lists and other countries. That will show how much of our lead was home advantage.
@@ -260,7 +260,7 @@ libpostal puts everything after the plot number into the road. pelias calls Ikej
     | Postcode | 83702 | 83702 | 83702 | 83702 | **missed** ✗ | 83702 |
     | **All right?** | | no | yes | no | no | no |
 
-    A PO box is not a house number. arche has no field for one, so it goes in the same field as "Plot 12", which our comparison counts as the house number. We picked this address because arche fails on it. The other six were written before we saw any output for them.
+    A PO box is not a house number. arche 0.15.0 has no field for one, so it goes in the same field as "Plot 12", which our comparison counts as the house number. The next release gives it a field of its own. We picked this address because arche fails on it. The other six were written before we saw any output for them.
 
 ## Try it
 

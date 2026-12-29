@@ -413,6 +413,14 @@ def _normalise_anchor(anchor: str) -> str:
 _ADDR_COMPONENT_KEYS = set(_ADDR_FIELD_WEIGHTS)
 
 
+def _box_as_plot(fields: dict[str, Any]) -> None:
+    """A P.O. box counts where a plot does, and only when it is the whole
+    address: beside a street it is not weighed, as it never was."""
+    box = fields.pop("po_box", None)
+    if box and not fields.get("street") and not fields.get("plot"):
+        fields["plot"] = box
+
+
 # "3rd floor", "ground floor": where in a building, not which building.
 _FLOOR_RE = re.compile(
     r"\b(?:ground|lower|upper|top|mezzanine|first|second|third|fourth|fifth|sixth|seventh"
@@ -442,6 +450,7 @@ def _coerce_address(addr: Any) -> tuple[str, dict[str, str]]:
         text = str(addr)
         return text, _address_components(text)
 
+    _box_as_plot(source)
     comps = {
         key: str(value)
         for key, value in source.items()
@@ -486,6 +495,8 @@ def _address_components(addr: str) -> dict[str, str]:
     # Not weighed yet: two shops in one plaza differ only here, and that needs
     # measuring before it moves a match.
     fields.pop("unit", None)
+    fields.pop("more_anchors", None)
+    _box_as_plot(fields)
     return fields
 
 

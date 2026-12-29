@@ -342,6 +342,7 @@ def _address(text: str, d: Detection, dets: Sequence[Detection]) -> str | None:
     if (
         meta.get("street_number")
         or meta.get("plot")
+        or meta.get("po_box")
         or re.search(r"\d(?!\d*(?:st|nd|rd|th)\b)", d.text)
         or meta.get("anchor")
     ):

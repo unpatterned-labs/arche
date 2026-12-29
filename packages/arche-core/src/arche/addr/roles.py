@@ -484,7 +484,7 @@ def _detect_spans(text: str) -> list[_Span]:
     # 1. Full addresses via the existing parser (street / Box / landmark).
     for addr in parse_addresses(text):
         c = addr.components
-        weak = (c.street_number is None and c.plot is None
+        weak = (c.street_number is None and c.plot is None and c.po_box is None
                 and "," not in addr.raw)
         if weak and not _NEARBY_LOCATIVE_RE.search(text[:addr.span[0]]):
             continue

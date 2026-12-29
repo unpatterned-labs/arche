@@ -9,6 +9,11 @@ All notable changes to `arche-core` are documented here. Format loosely follows 
   best among everything compared, and the gap between them. `min_gap=` (off by default, pinned when on) holds a `match` at `review`
   when the next candidate is closer than that; the edge then carries `runner_up_gap`. Not with `names_field=` yet.
 - **`block_keep=`** (default 50): how many candidates shared words propose for one record. `None` keeps all of them.
+- **P.O. boxes have a field of their own, `po_box`.** They were put in `plot`, where "PO Box 991" read as a house number. It also reads
+  PMB, Private Bag, Ghana's lettered boxes ("P.O. Box CT 1234") and Kenya's postcode after the box ("P.O. Box 991-00100"), and keeps a box
+  written beside a street. **If you read a box from `plot`, read `po_box` instead.** The end of a word is no longer a box ("inbox 5").
+- **An address keeps every landmark.** `components.anchors` has all of them in order, and `more_anchors` those after the first; `anchor`
+  is still the first one named. "Behind Obodo Mosque" with a capital is now read as a landmark too.
 
 ### Changed
 - **A record's candidates no longer depend on the other records in the run.** Whether a word was too common to look records up by was
@@ -20,8 +25,12 @@ All notable changes to `arche-core` are documented here. Format loosely follows 
   before; with the postcode missing 99.1%, with two typos 98.8%. **With two typos and no postcode it finds less: 83.2%, against 89.0%.**
 - **Scores and decision ids of existing runs are unchanged**, but a run may contain different pairs. The rule is pinned only where a
   decision depends on the other candidates (`rerank`, `unique_match`, `min_gap`) or where `block_keep` was set, and those ids change.
-  Benchmarks: DBLP-ACM, Abt-Buy and Febrl 4 with twins and parents are unchanged; Febrl 4 keeps its 3,180 true matches, with 55 false
-  (was 48).
+  Benchmarks: DBLP-ACM and Abt-Buy are unchanged; Febrl 4 keeps its 3,180 true matches, with 55 false (was 48); with twins and parents
+  added it finds 4,149 true matches (was 4,154), or 4,368 with typo matching on (was 4,374), with the same 433 false.
+- **Two landmarks in a row are one address, not two**: "behind the Total filling station, opposite the central mosque, Madina". A landmark
+  belongs to the street it is next to, not to a later one. Only the first landmark is compared when matching, as before.
+- **Address comparison treats a box as it did**: it counts where a box is the whole address, and is not weighed beside a street. PMBs and
+  lettered boxes now count too, so scores can change where a list has them.
 
 ### Documentation
 - **The README, the docs home page and `llms.txt` tell one story: linked, protected, explained.** The README is also the PyPI page (a
