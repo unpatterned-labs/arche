@@ -32,7 +32,7 @@ more than either, and arche's checks and its whose-is-it rules cut wrong masking
 
 **Addresses.** On Nigerian, Kenyan and Ghanaian addresses, every field right:
 [arche 52%, libpostal 16%, the Pelias parser 15%](benchmarks.md#addresses). On UK, US, Australian and South African addresses:
-[arche 72%, libpostal 73%](benchmarks.md#addresses).
+[arche 72%, libpostal 73%, the Pelias parser 40%](benchmarks.md#addresses).
 
 **Matching.** Against exact matching, then search, then a language model, arche with the same model
 [won none of three lists](benchmarks.md#head-to-head). Against Splink, it loses four of the five datasets on the Benchmarks page. What

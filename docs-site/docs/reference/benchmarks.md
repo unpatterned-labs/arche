@@ -94,16 +94,31 @@ person. 60 of the 65 wrong matches were charities whose own company number belon
 
 ### Addresses: arche, libpostal and the Pelias parser {#addresses}
 
-Every field of the address right (house, street, landmark, area, town, region, postcode), on addresses labelled by hand and not seen
+Every field of the address right (house number, road, unit, suburb, city, state, postcode), on addresses labelled by hand and not seen
 while the rules were written:
 
 | Set | arche | libpostal | Pelias parser |
 |---|---|---|---|
 | 250 Nigerian, Kenyan and Ghanaian addresses | 52% | 16% | 15% |
-| 200 UK, US, Australian and South African addresses | 72% | 73% | not run |
+| 200 UK, US, Australian and South African addresses | 72% | 73% | 40% |
 
-arche reads African addresses, landmarks and directions much better; on Western addresses it is level with libpostal. Neither label set
-is published, so these are not reproducible from public material.
+arche reads African addresses much better; on Western addresses it is level with libpostal. Landmarks are not scored. One person
+labelled both sets. arche's rules were written on other addresses from the same African lists, under the same labelling guide, which is
+an advantage the other two did not have. Neither label set is published, so these are not reproducible from public material.
+
+**Why, exploratory.** Run again on the same 250 African addresses with arche 0.15.0, switching one part off at a time. The set had
+already been used, so this explains the result and is not a new test.
+
+| Switched off | Every field right |
+|---|---|
+| Nothing | 59.2% |
+| Reading text typed without normal capitals | 34.8% |
+| Reading addresses with no street | 42.4% |
+| Direction words ("off", "opposite", "behind") | 48.4% |
+| The place list | 59.2% |
+
+Letting GLiNER 2.5 fill the fields arche left empty, on the same addresses, lowered 59.2% to 42.4%: it mostly filled fields that should
+have stayed empty. The story is in [One address, read side by side](../writing/one-address-read-side-by-side.md).
 
 ### arche against search and a language model {#head-to-head}
 
